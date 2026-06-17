@@ -1,0 +1,156 @@
+/**
+ * Structured match event tokens and human-readable log labels.
+ */
+
+import type { CourtSide } from "@/features/match/types";
+
+export const MatchEvents = {
+  prepComplete: "PREP_COMPLETE",
+  staffPickup: (index: number) => `Z1_STAFF_PICKUP_S${index + 1}`,
+  staffReturn: (index: number) => `Z1_STAFF_RETURN_S${index + 1}`,
+  spearheadPickup: (index: number) => `Z1_SPEAR_PICKUP_SP${index + 1}`,
+  spearheadReturn: (index: number) => `Z1_SPEAR_RETURN_SP${index + 1}`,
+  weaponAssemble: "Z1_WEAPON_ASSEMBLE",
+  r1Collected: (block: number) => `Z2_R1_COLLECTED_B${block + 1}`,
+  r2Collected: (block: number) => `Z2_R2_COLLECTED_B${block + 1}`,
+  fakeTouch: (block: number) => `Z2_FAKE_TOUCH_B${block + 1}`,
+  arenaPlace: (court: CourtSide, cell: string) => `Z3_${court.toUpperCase()}_${cell}`,
+  arenaPoke: (cell: string) => `Z3_POKE_${cell}`,
+  arenaKfsEntry: "Z3_KFS_ARENA_ENTRY",
+  violation: "VIOLATION",
+  kfmWin: (winner: CourtSide) => `KFM_WIN_${winner.toUpperCase()}`,
+} as const;
+
+export function describeStaffPickup(index: number, picked: boolean) {
+  return picked
+    ? { type: MatchEvents.staffPickup(index), text: `Zone 1 · Staff S${index + 1} collected from rack`, points: 0 }
+    : { type: MatchEvents.staffReturn(index), text: `Zone 1 · Staff S${index + 1} returned to rack`, points: 0 };
+}
+
+export function describeSpearheadPickup(index: number, picked: boolean) {
+  return picked
+    ? { type: MatchEvents.spearheadPickup(index), text: `Zone 1 · Spearhead SP${index + 1} collected from rack`, points: 0 }
+    : { type: MatchEvents.spearheadReturn(index), text: `Zone 1 · Spearhead SP${index + 1} returned to rack`, points: 0 };
+}
+
+export function describeWeaponAssembly(count: number) {
+  return { type: MatchEvents.weaponAssemble, text: `Zone 1 · Weapon assembled · #${count}`, points: 10 };
+}
+
+export function describeForestCollect(blockIndex: number, scroll: "r1" | "r2" | "fake") {
+  const block = blockIndex + 1;
+  if (scroll === "r1") {
+    return { type: MatchEvents.r1Collected(blockIndex), text: `Zone 2 · R1 KFS collected at block ${block}`, points: 10 };
+  }
+  if (scroll === "r2") {
+    return { type: MatchEvents.r2Collected(blockIndex), text: `Zone 2 · R2 KFS collected at block ${block}`, points: 10 };
+  }
+  return {
+    type: MatchEvents.fakeTouch(blockIndex),
+    text: `Violation · Zone 2 fake KFS touched at block ${block}`,
+    points: 0,
+  };
+}
+
+export function describeArenaPlace(court: CourtSide, cellLabel: string, points: number) {
+  return {
+    type: MatchEvents.arenaPlace(court, cellLabel),
+    text: `Zone 3 · ${court.toUpperCase()} placed KFS at ${cellLabel}`,
+    points,
+  };
+}
+
+export function describeArenaPoke(cellLabel: string, points: number) {
+  return {
+    type: MatchEvents.arenaPoke(cellLabel),
+    text: `Zone 3 · KFS removed from ${cellLabel}`,
+    points: -points,
+  };
+}
+
+export function describeArenaKfsEntry(count: number) {
+  return {
+    type: MatchEvents.arenaKfsEntry,
+    text: `Zone 3 · KFS entered Arena · #${count}`,
+    points: 10,
+  };
+}
+
+export function describeKfmWin(winner: CourtSide) {
+  return {
+    type: MatchEvents.kfmWin(winner),
+    text: `Zone 3 · Kung Fu Master (${winner.toUpperCase()}) — vertical/diagonal complete`,
+    points: 0,
+  };
+}
+
+export function describeViolation() {
+  return {
+    type: MatchEvents.violation,
+    text: "Violation · Rule breach recorded",
+    points: 0,
+  };
+}
+
+export function describePrepComplete() {
+  return {
+    type: MatchEvents.prepComplete,
+    text: "Preparation complete · match phase started",
+    points: 0,
+  };
+}
+
+/** Human-readable label for event log UI (legacy + new tokens). */
+export function formatEventLogLabel(type: string, description: string): string {
+  if (description.trim()) return description;
+  if (type.startsWith("Z1_STAFF")) return type.replace("Z1_STAFF_", "Z1 Staff · ");
+  if (type.startsWith("Z1_SPEAR")) return type.replace("Z1_SPEAR_", "Z1 Spear · ");
+  if (type.startsWith("Z2_")) return type.replace(/_/g, " · ");
+  if (type.startsWith("Z3_")) return type.replace(/_/g, " · ");
+  if (type.startsWith("KFM_WIN")) return "Z3 · Kung Fu Master win";
+  if (type === MatchEvents.violation) return "Violation · Rule breach recorded";
+  if (type === "PREP_COMPLETE" || type === "PREP_TIMEOUT") return "Prep complete";
+  return type;
+}
+
+/** Backward-compatible metric filters for legacy event type strings. */
+export function isWeaponAssemblyEvent(type: string) {
+  return type === "Z1_WEAPON_ASSEMBLE" || type === MatchEvents.weaponAssemble;
+}
+
+export function isR1CollectEvent(type: string) {
+  return type === "Z2_R1_COLLECTED" || type.startsWith("Z2_R1_COLLECTED");
+}
+
+export function isR2CollectEvent(type: string) {
+  return type === "Z2_R2_COLLECTED" || type.startsWith("Z2_R2_COLLECTED");
+}
+
+export function isArenaPlaceEvent(type: string) {
+  return (
+    type.startsWith("Z3_") &&
+    !type.includes("POKE") &&
+    !type.startsWith("KFM") &&
+    type !== MatchEvents.arenaKfsEntry
+  );
+}
+
+export function isArenaKfsEntryEvent(type: string) {
+  return type === MatchEvents.arenaKfsEntry;
+}
+
+export function isKfmWinEvent(type: string) {
+  return type === "KFM_WIN" || type.startsWith("KFM_WIN_");
+}
+
+export function isPrepCompleteEvent(type: string) {
+  return type === "PREP_COMPLETE" || type === "PREP_TIMEOUT";
+}
+
+export function isSpearheadPickupEvent(type: string) {
+  return type.startsWith("Z1_SPEAR_PICKUP");
+}
+
+export function isStaffPickupEvent(type: string) {
+  return type.startsWith("Z1_STAFF_PICKUP");
+}
