@@ -629,16 +629,11 @@ export default function DashboardPage() {
 
             <div className="p-2 sm:p-3 flex-1 flex flex-col min-h-0">
               <div className="flex-1 flex flex-row items-stretch justify-between gap-1 min-h-0 max-lg:min-h-[200px]">
-                <div className="w-1.5 sm:w-2 shrink-0 flex flex-col justify-between py-6 opacity-40 select-none">
+                <div className="w-1.5 sm:w-2 shrink-0 flex items-center justify-center opacity-40 select-none">
                   <span
-                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180 min-h-0 flex-1 flex items-center justify-center`}
+                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180`}
                   >
                     {court === "blue" ? "IN" : "OUT"}
-                  </span>
-                  <span
-                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180 min-h-0 flex-1 flex items-center justify-center`}
-                  >
-                    {court === "blue" ? "OUT" : "IN"}
                   </span>
                 </div>
 
@@ -690,16 +685,11 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="w-1.5 sm:w-2 shrink-0 flex flex-col justify-between py-6 opacity-40 select-none">
+                <div className="w-1.5 sm:w-2 shrink-0 flex items-center justify-center opacity-40 select-none">
                   <span
-                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180 min-h-0 flex-1 flex items-center justify-center`}
+                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180`}
                   >
                     {court === "blue" ? "OUT" : "IN"}
-                  </span>
-                  <span
-                    className={`${sideLabelClass} text-[5px] sm:text-[6px] [writing-mode:vertical-lr] rotate-180 min-h-0 flex-1 flex items-center justify-center`}
-                  >
-                    {court === "blue" ? "IN" : "OUT"}
                   </span>
                 </div>
               </div>
