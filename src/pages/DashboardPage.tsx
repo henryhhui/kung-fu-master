@@ -222,8 +222,8 @@ export default function DashboardPage() {
     const states = [...staffStates];
     states[index] = nextState;
     const event = describeStaffPickup(index, nextState);
-    applyWriteablePatch(
-      { staffStates: states }
+    applyWritablePatch(
+      { staffStates: states },
       [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
     );
   };
@@ -237,8 +237,8 @@ export default function DashboardPage() {
     const states = [...spearheadStates];
     states[index] = nextState;
     const event = describeSpearheadPickup(index, nextState);
-    applyWriteablePatch(
-      { spearheadStates: states }
+    applyWritablePatch(
+      { spearheadStates: states },
       [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
     );
   };
@@ -268,8 +268,8 @@ export default function DashboardPage() {
       const blocks = [...forestBlocks];
       blocks[blockIndex] = { ...block, collected: true };
       const event = describeForestCollect(blockIndex, block.kfsType);
-      applyWriteablePatch(
-        { forestBlocks: blocks }
+      applyWritablePatch(
+        { forestBlocks: blocks },
         [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
       );
     }
