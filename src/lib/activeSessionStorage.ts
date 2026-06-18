@@ -27,3 +27,8 @@ export function persistControlledSessionId(id: string | null): void {
   if (id) sessionStorage.setItem(CONTROLLED_SESSION_KEY, id);
   else sessionStorage.removeItem(CONTROLLED_SESSION_KEY);
 }
+
+/** Row id to restore after refresh — owned court wins over view-only court. */
+export function getPersistedSessionRestoreId(): string | null {
+  return getPersistedControlledSessionId() ?? getPersistedActiveSessionId();
+}

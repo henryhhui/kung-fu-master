@@ -6,6 +6,8 @@
  *   Zone 3 arena-entry milestone is tracked as a separate +10 event in match logs.
  */
 
+import type { CourtSide } from "@/features/match/types";
+
 /** Zone 3 Tic-Tac-Toe cell definition (rendered top row first). */
 export interface ArenaCell {
   label: string;
@@ -27,7 +29,10 @@ export const ARENA_CELLS: ArenaCell[] = [
 ];
 
 /** Arena cell labels in display order (top row first). */
-export const ARENA_CELL_LABELS = ARENA_CELLS.map((cell) => cell.label);
+export function getArenaCellRenderOrder(court: CourtSide): number[] {
+  const columns = court === "blue" ? [2, 1, 0] : [0, 1, 2];
+  return [0, 1, 2].flatMap((row) => columns.map((col) => row * 3 + col));
+}
 
 /** Rulebook KFM lines: vertical columns and diagonals only. */
 export const KUNG_FU_MASTER_LINES = [

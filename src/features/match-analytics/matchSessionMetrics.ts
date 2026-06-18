@@ -68,11 +68,7 @@ function nthEventTime(
 function firstZ3RowTime(events: MatchSession["events"], row: 1 | 2 | 3): number | null {
   const labels = ARENA_CELLS.filter((cell) => cell.row === row).map((cell) => cell.label);
   const match = events.find(
-    (event) =>
-      event.type.startsWith("Z3_") &&
-      !event.type.includes("MASTER") &&
-      !event.type.startsWith("Z3_POKE") &&
-      labels.some((label) => event.type.endsWith(`_${label}`)),
+    (event) => isArenaPlaceEvent(event.type) && labels.some((label) => event.type.endsWith(`_${label}`)),
   );
   return match?.matchTime ?? null;
 }
@@ -155,37 +151,68 @@ export interface DailyRobotExtremes {
   slowest: { time: number; sessionId: string; label: string } | null;
 }
 
-export function formatSessionDay(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString(undefined, {
+const DAILY_TIMING_METRICS: Array<{
+  key: keyof MatchSessionMetrics;
+  label: string;
+  robot: "R1" | "R2" | "Team";
+}> = [
+  { key: "firstWeaponAssemblyTime", label: "Z1 · 1st Assembled Weapon", robot: "Team" },
+  { key: "firstR1KfsZone2Time", label: "Z2 · 1st R1 KFS collected", robot: "R1" },
+  { key: "firstR2KfsZone2Time", label: "Z2 · 1st R2 KFS collected", robot: "R2" },
+  { key: "firstKfsArenaEntryTime", label: "Z3 · 1st KFS entered Arena", robot: "Team" },
+  { key: "firstZ3Row1Time", label: "Z3 · 1st KFS bottom row", robot: "R1" },
+  { key: "firstZ3Row2Time", label: "Z3 · 1st KFS mid row", robot: "R2" },
+  { key: "firstZ3Row3Time", label: "Z3 · 1st KFS top row", robot: "R2" },
+  { key: "kungFuMasterTime", label: "Z3 · Kung Fu Master Victory", robot: "Team" },
+];
+
+/** Stable local-calendar key for grouping sessions by day (YYYY-MM-DD). */
+export function getSessionDayKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function formatSessionDayLabel(dayKey: string): string {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
   });
 }
 
-export function computeDailyRobotExtremes(sessions: MatchSession[]): DailyRobotExtremes[] {
-  const metricDefs: Array<{ key: keyof MatchSessionMetrics; label: string; robot: "R1" | "R2" | "Team" }> = [
-    { key: "firstWeaponAssemblyTime", label: "Z1 · 1st Assembled Weapon", robot: "Team" },
-    { key: "firstR1KfsZone2Time", label: "Z2 · 1st R1 KFS (Pathway)", robot: "R1" },
-    { key: "firstR2KfsZone2Time", label: "Z2 · 1st R2 KFS (Forest)", robot: "R2" },
-    { key: "firstKfsArenaEntryTime", label: "Z3 · 1st KFS entered Arena", robot: "Team" },
-    { key: "firstZ3Row1Time", label: "Z3 · 1st Bottom Row (R1)", robot: "R1" },
-    { key: "firstZ3Row2Time", label: "Z3 · 1st Middle Row (R2)", robot: "R2" },
-    { key: "firstZ3Row3Time", label: "Z3 · 1st Top Row (R2 carried)", robot: "R2" },
-    { key: "kungFuMasterTime", label: "Z3 · Kung Fu Master Victory", robot: "Team" },
-  ];
+export function formatSessionDay(timestamp: number): string {
+  return formatSessionDayLabel(getSessionDayKey(timestamp));
+}
 
+/** Unique session days, newest first. */
+export function listSessionDayKeys(sessions: MatchSession[]): string[] {
+  const keys = new Set<string>();
+  for (const session of sessions) {
+    keys.add(getSessionDayKey(session.createdAt));
+  }
+  return Array.from(keys).sort((a, b) => b.localeCompare(a));
+}
+
+export function computeDailyRobotExtremes(
+  sessions: MatchSession[],
+  dayKey?: string,
+): DailyRobotExtremes[] {
   const byDay = new Map<string, MatchSession[]>();
   for (const session of sessions) {
-    const day = formatSessionDay(session.createdAt);
+    const day = getSessionDayKey(session.createdAt);
+    if (dayKey && day !== dayKey) continue;
     const bucket = byDay.get(day) ?? [];
     bucket.push(session);
     byDay.set(day, bucket);
   }
 
   const results: DailyRobotExtremes[] = [];
-  for (const [date, daySessions] of byDay) {
-    for (const def of metricDefs) {
+  for (const [day, daySessions] of byDay) {
+    for (const def of DAILY_TIMING_METRICS) {
       const entries = daySessions
         .map((session) => {
           const metrics = computeMatchSessionMetrics(session);
@@ -199,7 +226,7 @@ export function computeDailyRobotExtremes(sessions: MatchSession[]): DailyRobotE
       const fastest = entries.reduce((best, entry) => (entry.time < best.time ? entry : best));
       const slowest = entries.reduce((worst, entry) => (entry.time > worst.time ? entry : worst));
       results.push({
-        date,
+        date: formatSessionDayLabel(day),
         metric: def.label,
         robot: def.robot,
         fastest,

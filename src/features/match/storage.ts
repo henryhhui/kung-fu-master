@@ -62,7 +62,7 @@ export interface CreateSessionOptions {
   existingSessions: MatchSession[];
   matchId?: string;
   recorder?: string;
-  sharedTemplate?: Pick<MatchSession, "tttGrid" | "spearheadStates" | "matchFinished" | "matchTimer">;
+  sharedTemplate?: Pick<MatchSession, "tttGrid" | "matchFinished" | "matchTimer">;
 }
 
 export function createSession(options: CreateSessionOptions): MatchSession {
@@ -82,20 +82,19 @@ export function createSession(options: CreateSessionOptions): MatchSession {
     tttGrid: sharedTemplate?.tttGrid ?? (Array(9).fill(null) as ArenaTeam[]),
     forestBlocks: createDefaultForestBlocks(),
     staffStates: Array(4).fill(false),
-    spearheadStates: sharedTemplate?.spearheadStates ?? Array(6).fill(false),
+    spearheadStates: Array(6).fill(false),
     matchFinished: sharedTemplate?.matchFinished ?? false,
     matchTimer: sharedTemplate?.matchTimer ?? createDefaultMatchTimerState("red"),
     createdAt: Date.now(),
   });
 }
 
-export const SHARED_MATCH_FIELDS = ["tttGrid", "spearheadStates", "matchFinished", "matchTimer"] as const;
+export const SHARED_MATCH_FIELDS = ["tttGrid", "matchFinished", "matchTimer"] as const;
 export type SharedMatchFields = Pick<MatchSession, (typeof SHARED_MATCH_FIELDS)[number]>;
 
 export function pickSharedFields(session: MatchSession): SharedMatchFields {
   return {
     tttGrid: session.tttGrid,
-    spearheadStates: session.spearheadStates,
     matchFinished: session.matchFinished,
     matchTimer: session.matchTimer,
   };
@@ -105,7 +104,6 @@ export function mergeSharedFields(session: MatchSession, shared: Partial<SharedM
   return migrateSession({
     ...session,
     tttGrid: shared.tttGrid ?? session.tttGrid,
-    spearheadStates: shared.spearheadStates ?? session.spearheadStates,
     matchFinished: shared.matchFinished ?? session.matchFinished,
     matchTimer: shared.matchTimer ?? session.matchTimer,
   });
@@ -123,25 +121,26 @@ function mergeEvents(local: TimeEvent[], remote: TimeEvent[]): TimeEvent[] {
     return a.id.localeCompare(b.id);
   });
 }
+
 function sumEventPoints(events: TimeEvent[]): number {
   return events.reduce((sum, event) => sum + event.points, 0);
 }
+
 function mergeArenaGrid(local: ArenaTeam[], remote: ArenaTeam[]): ArenaTeam[] {
   return local.map((cell, index) => cell ?? remote[index] ?? null) as ArenaTeam[];
 }
+
 /** Merge a realtime row into local state without dropping newer local events. */
 export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession): MatchSession {
   const events = mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
-  const spearheadStates = (shared.spearheadStates ?? remote.spearheadStates).map(
-    (picked, index) => picked || local.spearheadStates[index],
-  );
   return migrateSession({
-    ...mergeSharedFields(local, { ...shared, spearheadStates }),
+    ...mergeSharedFields(local, shared),
     tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid),
     events,
     totalPoints: sumEventPoints(events),
     staffStates: local.staffStates.map((picked, index) => picked || remote.staffStates[index]),
+    spearheadStates: local.spearheadStates,
     forestBlocks: local.forestBlocks.map((block, index) => {
       const other = remote.forestBlocks[index] ?? block;
       return {
@@ -175,12 +174,38 @@ export function getCourtSession(
   return sessions.find((entry) => entry.matchId === matchId && entry.court === court);
 }
 
-/** Sibling counts as a live opponent only once they have a team, events, or a running match clock. */
+/** Opponent court counts as paired only once a team is selected (not TBC). */
 export function isEngagedOpponentSession(session?: MatchSession): boolean {
   if (!session) return false;
+  return sessionHasTeam(session);
+}
+
+/** Both courts have teams — enables paired timer sync and court switching during match clock. */
+export function isPairedMatch(sessions: MatchSession[], matchId: string): boolean {
+  const red = getCourtSession(sessions, matchId, "red");
+  const blue = getCourtSession(sessions, matchId, "blue");
+  return sessionHasTeam(red) && sessionHasTeam(blue);
+}
+
+/** Match clock running on either court row for this match id. */
+export function isMatchClockActiveForMatch(
+  sessions: MatchSession[],
+  matchId: string,
+): boolean {
+  for (const court of ["red", "blue"] as const) {
+    const session = getCourtSession(sessions, matchId, court);
+    if (session && isMatchClockStarted(session.matchTimer, court)) return true;
+  }
+  return false;
+}
+
+/** Show in match history / join lists (includes open courts waiting for a recorder). */
+export function appearsInMatchHistory(session: MatchSession): boolean {
+  if (isTouchedSession(session)) return true;
   if (sessionHasTeam(session)) return true;
   if (session.events.length > 0) return true;
-  return isMatchClockStarted(session.matchTimer, session.court);
+  if (session.recorder?.trim()) return true;
+  return false;
 }
 
 /**

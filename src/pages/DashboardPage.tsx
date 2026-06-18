@@ -6,8 +6,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
-import type { ArenaTeam, CourtSide, ScrollType } from "@/features/match/types";
-import { ARENA_CELLS, MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
+import type { ArenaTeam, CourtSide, MatchSession, ScrollType } from "@/features/match/types";
+import { ARENA_CELLS, getArenaCellRenderOrder, MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
 import { MatchTimerPanel } from "@/features/dashboard/components/MatchTimerPanel";
@@ -17,6 +17,8 @@ import {
   describeArenaKfsEntry,
   describeArenaPlace,
   describeArenaPoke,
+  describeOpponentArenaPoke,
+  describeVictimArenaPoke,
   describeForestCollect,
   describeKfmWin,
   describePrepComplete,
@@ -25,6 +27,7 @@ import {
   describeStaffPickup,
   describeWeaponAssembly,
   isArenaKfsEntryEvent,
+  isOpponentArenaPokeEvent,
   isWeaponAssemblyEvent,
 } from "@/features/match/events/matchEvents";
 import {
@@ -40,20 +43,15 @@ import { Panel } from "@/components/layout/Panel";
 import { NotesPanel } from "@/components/layout/NotesPanel";
 import { Badge } from "@/components/ui/badge";
 import { normalizeMatchIdInput } from "@/features/match/ids";
-import { getCourtSession, isTouchedSession } from "@/features/match/storage";
+import { getCourtSession, appearsInMatchHistory, isPairedMatch, isMatchClockActiveForMatch } from "@/features/match/storage";
 import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
-import { getPersistedActiveSessionId } from "@/lib/activeSessionStorage";
+import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
-import { computeSliceRemaining, endMatchClock, resetMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState } from "@/features/match-timer/matchTimerState";
 
 function getMatchElapsedSeconds(timer = resetMatchTimerState("red")): number {
   if (timer.isPrepPhase) return 0;
   return MATCH_DURATION_SECONDS - computeSliceRemaining(timer.shared);
-}
-
-function isMatchClockRunning(timer = resetMatchTimerState("red")): boolean {
-  if (timer.isPrepPhase) return timer.isPrepRunning;
-  return timer.shared.isRunning;
 }
 
 export default function DashboardPage() {
@@ -98,7 +96,6 @@ export default function DashboardPage() {
   const matchTimerState = activeSession?.matchTimer;
   const isPrepPhase = matchTimerState?.isPrepPhase ?? true;
   const court = viewCourt ?? activeSession?.court ?? "red";
-  const matchClockRunning = matchTimerState ? isMatchClockRunning(matchTimerState) : false;
 
   useEffect(() => {
     if (controlledSession) setNoteInput(controlledSession.notes);
@@ -112,11 +109,11 @@ export default function DashboardPage() {
 
     if (!returnedToDashboard) return;
 
-    const persistedId = getPersistedActiveSessionId();
-    if (!persistedId) return;
+    const restoreId = getPersistedSessionRestoreId();
+    if (!restoreId) return;
 
-    const session = sessions.find((entry) => entry.id === persistedId);
-    if (!session || activeSession?.id === persistedId) return;
+    const session = sessions.find((entry) => entry.id === restoreId);
+    if (!session || activeSession?.id === restoreId) return;
 
     loadSession(session.id, { claimControlled: false });
   }, [location, sessions, activeSession?.id, loadSession]);
@@ -158,8 +155,6 @@ export default function DashboardPage() {
 
   // ── Derived match state ───────────────────────────────────────────────────
   const matchFinished = activeSession?.matchFinished ?? false;
-  // Scoring gates: past prep, on owned court (not spectating), match not finished.
-  const canLogEvents = !isPrepPhase && canControl && !matchFinished;
   const redSession = activeSession
     ? getCourtSession(sessions, activeSession.matchId, "red")
     : undefined;
@@ -167,10 +162,25 @@ export default function DashboardPage() {
     ? getCourtSession(sessions, activeSession.matchId, "blue")
     : undefined;
   const hasMyTeam = sessionHasTeam(controlledSession ?? undefined);
-  const timerSynced =
-    isPaired && sessionHasTeam(redSession) && sessionHasTeam(blueSession);
-  const staffStates = activeSession?.staffStates ?? Array(4).fill(false);
-  const spearheadStates = activeSession?.spearheadStates ?? Array(6).fill(false);
+  // Scoring gates: team selected, past prep, on owned court, match not finished.
+  const canLogEvents = !isPrepPhase && canControl && hasMyTeam && !matchFinished;
+  const timerSynced = isPaired;
+  const matchClockActive = activeSession
+    ? isMatchClockActiveForMatch(sessions, activeSession.matchId)
+    : false;
+  const lockCourtView = matchClockActive && !isPaired;
+  const controlCourt = controlledCourt ?? court;
+  const canLogViolation =
+    canControl &&
+    hasMyTeam &&
+    !matchFinished &&
+    (matchTimerState ? isWithinMatchGameTime(matchTimerState, controlCourt) : false);
+  const zone1Editable = canLogEvents && canControl && court === controlCourt;
+  const opponentSession = court === "red" ? blueSession : redSession;
+  const staffStates = (zone1Editable ? controlledSession : activeSession)?.staffStates ?? Array(4).fill(false);
+  const spearheadStates =
+    (zone1Editable ? controlledSession : activeSession)?.spearheadStates ?? Array(6).fill(false);
+  const opponentSpearheads = opponentSession?.spearheadStates ?? Array(6).fill(false);
 
   const forestBlocks =
     activeSession?.forestBlocks ??
@@ -203,6 +213,10 @@ export default function DashboardPage() {
   const totalCollectedKfs = r1CollectedCount + r2CollectedCount;
   const kfsArenaEntryCount =
     scoringSession?.events.filter((event) => isArenaKfsEntryEvent(event.type)).length ?? 0;
+  const opponentPokeCount =
+    scoringSession?.events.filter((event) => isOpponentArenaPokeEvent(event.type)).length ?? 0;
+  const canOpponentPoke =
+    zone1Editable && weaponsAssembled > opponentPokeCount && staffStates.some(Boolean);
 
   const setupComplete = r1ScrollCount === 3 && r2ScrollCount === 4 && fakeScrollCount === 1;
   const hasAssembledWeapon = weaponsAssembled > 0;
@@ -217,7 +231,7 @@ export default function DashboardPage() {
 
   // ── Zone action handlers ──────────────────────────────────────────────────
   const handleStaffPickup = (index: number) => {
-    if (!canLogEvents) return;
+    if (!zone1Editable) return;
     const nextState = !staffStates[index];
     const states = [...staffStates];
     states[index] = nextState;
@@ -229,8 +243,9 @@ export default function DashboardPage() {
   };
 
   const handleSpearheadPickup = (index: number) => {
-    if (!canLogEvents) return;
+    if (!zone1Editable) return;
     const nextState = !spearheadStates[index];
+    if (nextState && opponentSpearheads[index]) return;
     if (nextState && (activeSpearheadCount >= 4 || activeSpearheadCount >= activeStaffCount)) {
       return;
     }
@@ -320,6 +335,32 @@ export default function DashboardPage() {
         { tttGrid: newGrid },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
       );
+    } else if (currentOccupant !== null && currentOccupant !== court) {
+      if (!canOpponentPoke) return;
+
+      const staffIndex = staffStates.findIndex(Boolean);
+      if (staffIndex < 0) return;
+
+      const victimCourt = currentOccupant;
+      const victimSession = victimCourt === "red" ? redSession : blueSession;
+      const newGrid = [...arenaGrid] as ArenaTeam[];
+      newGrid[cellIndex] = null;
+      const newStaff = [...staffStates];
+      newStaff[staffIndex] = false;
+      const pokeEvent = describeOpponentArenaPoke(court, victimCourt, cell.label, cell.points);
+      const victimEvent = describeVictimArenaPoke(court, victimCourt, cell.label, cell.points);
+
+      applyWritablePatch(
+        { tttGrid: newGrid, staffStates: newStaff },
+        [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
+        victimSession
+          ? {
+              siblingLogEvents: [
+                { matchTime, type: victimEvent.type, description: victimEvent.text, points: victimEvent.points },
+              ],
+            }
+          : undefined,
+      );
     }
   };
 
@@ -335,8 +376,8 @@ export default function DashboardPage() {
     setJoinError("");
     try {
       const result = await switchCourt(side);
-      if (result && !result.ok) {
-        setJoinError(result.reason ?? "Could not switch court.");
+      if (result && !result.ok && result.reason) {
+        setJoinError(result.reason);
       }
     } finally {
       setCourtSwitching(false);
@@ -377,7 +418,17 @@ export default function DashboardPage() {
   );
   const robot1Label = myRoster?.robot1 ?? "R1";
   const robot2Label = myRoster?.robot2 ?? "R2";
-  const historySessions = useMemo(() => sessions.filter(isTouchedSession), [sessions]);
+  const historySessions = useMemo(() => sessions.filter(appearsInMatchHistory), [sessions]);
+  const historyCourtsByMatch = useMemo(() => {
+    const map = new Map<string, { red?: MatchSession; blue?: MatchSession }>();
+    for (const session of historySessions) {
+      const entry = map.get(session.matchId) ?? {};
+      if (session.court === "red") entry.red = session;
+      else entry.blue = session;
+      map.set(session.matchId, entry);
+    }
+    return map;
+  }, [historySessions]);
   const recorderVerified = isRecorderVerified();
 
   if (!recorderVerified) {
@@ -448,6 +499,7 @@ export default function DashboardPage() {
         syncStatus={syncStatus}
         syncHint={syncHint}
         courtSwitching={courtSwitching}
+        lockCourtView={lockCourtView}
         joinBusy={joinBusy}
         joinError={joinError}
         onCourtSwitch={(side) => void handleCourtSwitch(side)}
@@ -486,7 +538,7 @@ export default function DashboardPage() {
             hasMyTeam={hasMyTeam}
             setupComplete={setupComplete}
             matchFinished={matchFinished}
-            canLogViolation={canLogEvents}
+            canLogViolation={canLogViolation}
             onTimerChange={updateMatchTimer}
             onEnterMatchPhase={() => {
               const event = describePrepComplete();
@@ -498,6 +550,7 @@ export default function DashboardPage() {
               });
             }}
             onViolation={() => {
+              if (!canLogViolation) return;
               const event = describeViolation();
               logEvent(event.type, event.text, event.points);
             }}
@@ -533,11 +586,15 @@ export default function DashboardPage() {
                         <button
                           key={index}
                           onClick={() => handleStaffPickup(index)}
-                          disabled={!canLogEvents}
+                          disabled={!zone1Editable}
                           className={`w-7 h-7 rounded-full border flex flex-col items-center justify-center text-[9px] font-bold transition-all
                             ${staffStates[index]
-                              ? "bg-red-600 border-red-700 text-white shadow-md scale-105"
-                              : "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground"
+                              ? court === "blue"
+                                ? "bg-[rgb(50,0,255)] border-[rgb(50,0,255)] text-white shadow-md scale-105"
+                                : "bg-red-600 border-red-700 text-white shadow-md scale-105"
+                              : !zone1Editable
+                                ? "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-default"
+                                : "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground"
                             }`}
                         >
                           <span>S{index + 1}</span>
@@ -558,27 +615,44 @@ export default function DashboardPage() {
                   >
                     <span className={sideLabelClass}>OUT</span>
                     <div className="flex gap-0.5 flex-wrap justify-center">
-                      {spearheadIndices.map((index) => (
-                        (() => {
-                          const isPicked = spearheadStates[index];
-                          const canPickThis =
-                            isPicked || (activeSpearheadCount < 4 && activeSpearheadCount < activeStaffCount);
-                          return (
-                        <button
-                          key={index}
-                          onClick={() => handleSpearheadPickup(index)}
-                          disabled={!canLogEvents || !canPickThis}
-                          className={`w-6 h-6 rounded-full border flex items-center justify-center text-[8px] font-bold transition-all
-                            ${spearheadStates[index]
-                              ? "bg-slate-500 border-slate-600 text-white shadow-md scale-105"
-                              : "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground"
-                            }`}
-                        >
-                          <span>SP{index + 1}</span>
-                        </button>
-                          );
-                        })()
-                      ))}
+                      {spearheadIndices.map((index) => {
+                        const ownPicked = spearheadStates[index];
+                        const takenByOpponent = opponentSpearheads[index] && !ownPicked;
+                        const canPickThis =
+                          zone1Editable &&
+                          (ownPicked ||
+                            (!takenByOpponent &&
+                              activeSpearheadCount < 4 &&
+                              activeSpearheadCount < activeStaffCount));
+
+                        let spearClass =
+                          "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground";
+                        if (ownPicked) {
+                          spearClass =
+                            court === "blue"
+                              ? "bg-[rgb(50,0,255)] border-[rgb(50,0,255)] text-white shadow-md scale-105"
+                              : "bg-slate-500 border-slate-600 text-white shadow-md scale-105";
+                        } else if (takenByOpponent) {
+                          spearClass =
+                            court === "blue"
+                              ? "bg-red-500/15 border-red-500/35 text-red-600/70 opacity-60 cursor-not-allowed"
+                              : "bg-blue-500/15 border-blue-500/35 text-blue-600/70 opacity-60 cursor-not-allowed";
+                        } else if (!zone1Editable) {
+                          spearClass = "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-default";
+                        }
+
+                        return (
+                          <button
+                            key={index}
+                            type="button"
+                            onClick={() => handleSpearheadPickup(index)}
+                            disabled={!canPickThis}
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center text-[8px] font-bold transition-all ${spearClass}`}
+                          >
+                            <span>SP{index + 1}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <span className={sideLabelClass}>IN</span>
                   </div>
@@ -651,9 +725,9 @@ export default function DashboardPage() {
                         if (!block) return null;
                         const blockNumber = blockIndex + 1;
 
-                          const isClickable =
-                            (isPrepPhase && hasMyTeam) ||
-                            (canLogEvents && !!block.kfsType && !block.collected && hasAssembledWeapon);
+                          const isClickable = isPrepPhase
+                            ? canControl && hasMyTeam
+                            : canLogEvents && !!block.kfsType && !block.collected && hasAssembledWeapon;
 
                           return (
                             <button
@@ -735,10 +809,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-1 sm:gap-1.5 w-full min-h-[180px] sm:min-h-[200px] lg:min-h-0">
-                {[0, 1, 2].flatMap((row) => {
-                  const columns = court === "blue" ? [2, 1, 0] : [0, 1, 2];
-                  return columns.map((col) => {
-                    const index = row * 3 + col;
+                {getArenaCellRenderOrder(court).map((index) => {
                     const cell = ARENA_CELLS[index];
                     const occupant = arenaGrid[index];
                     const isOwnCell = occupant === court;
@@ -747,7 +818,10 @@ export default function DashboardPage() {
                     const canPlaceFromZone2 =
                       isR1Row ? r1ArenaPlacedCount < r1CollectedCount : r2ArenaPlacedCount < r2CollectedCount;
                     const canClickCell =
-                      canLogEvents && (isOwnCell || (occupant === null && canPlaceFromZone2));
+                      zone1Editable &&
+                      (isOwnCell ||
+                        (occupant === null && canPlaceFromZone2) ||
+                        (isOpponentCell && canOpponentPoke));
 
                     let cellBg = "bg-background hover:bg-muted/30";
                     let cellBorder = "border-border/60";
@@ -761,9 +835,9 @@ export default function DashboardPage() {
                       cellBorder = "border-white/10";
                       cellText = "text-white";
                     } else if (isOpponentCell) {
-                      cellBg = court === "blue" ? "bg-red-950/70" : "bg-blue-950/70";
+                      cellBg = court === "blue" ? "bg-red-950/50" : "bg-blue-950/50";
                       cellBorder =
-                        court === "blue" ? "border-[rgb(223,34,34)]/70" : "border-[rgb(50,0,255)]/70";
+                        court === "blue" ? "border-red-400/50 border-dashed" : "border-blue-400/50 border-dashed";
                       cellText = court === "blue" ? "text-red-200" : "text-blue-200";
                     }
 
@@ -781,9 +855,11 @@ export default function DashboardPage() {
                         {isOwnCell && (
                           <span className="absolute top-1 right-1.5 text-[8px] text-white/90">✓</span>
                         )}
+                        {isOpponentCell && canOpponentPoke && (
+                          <span className="absolute top-1 right-1.5 text-[8px] text-white/80">⚔</span>
+                        )}
                       </button>
                     );
-                  });
                 })}
               </div>
 
@@ -826,7 +902,9 @@ export default function DashboardPage() {
               </p>
               <div className="overflow-x-auto pb-1">
                 <div className="flex gap-2 w-max min-w-full">
-                  {historySessions.map((session) => (
+                  {historySessions.map((session) => {
+                    const courts = historyCourtsByMatch.get(session.matchId);
+                    return (
                     <button
                       key={session.id}
                       type="button"
@@ -849,6 +927,26 @@ export default function DashboardPage() {
                           {session.court}
                         </span>
                       </div>
+                      <div className="flex gap-1 mt-1">
+                        <span
+                          className={`text-[7px] font-bold px-1 py-px rounded border ${
+                            courts?.red
+                              ? "bg-red-500/10 text-red-600 border-red-500/25"
+                              : "border-dashed border-red-500/30 text-red-500/70"
+                          }`}
+                        >
+                          R {courts?.red ? courts.red.totalPoints : "OPEN"}
+                        </span>
+                        <span
+                          className={`text-[7px] font-bold px-1 py-px rounded border ${
+                            courts?.blue
+                              ? "bg-blue-500/10 text-blue-600 border-blue-500/25"
+                              : "border-dashed border-blue-500/30 text-blue-500/70"
+                          }`}
+                        >
+                          B {courts?.blue ? courts.blue.totalPoints : "OPEN"}
+                        </span>
+                      </div>
                       <div className="flex items-center justify-between mt-0.5 text-muted-foreground">
                         <span className="truncate">{session.recorder ?? "—"}</span>
                         <span className="font-bold text-primary tabular-nums shrink-0">
@@ -856,7 +954,8 @@ export default function DashboardPage() {
                         </span>
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

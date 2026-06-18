@@ -22,7 +22,7 @@ hku-robocon-trackmaster/
 │   │   ├── match-analytics/   # KPIs, KFM detection, timing rows
 │   │   ├── game-rules/        # Constants, forest catalog, roster
 │   │   ├── dashboard/         # Scoreboard, timer panel components
-│   │   ├── summary/           # Summary tables and leaderboards
+│   │   ├── summary/           # Summary tables, leaderboards, history widgets
 │   │   ├── team-roster/       # Robot name provider
 │   │   └── team-layouts/      # Layout CRUD hooks
 │   ├── components/
@@ -53,3 +53,12 @@ hku-robocon-trackmaster/
 2. `src/features/match-session/useMatchSession.ts` — sync + mutations
 3. `src/pages/DashboardPage.tsx` — zone UI wiring
 4. `src/features/game-rules/gameConstants.ts` — scoring and arena rules
+
+## Summary widgets
+
+| Component | Purpose |
+|-----------|---------|
+| `ArenaHistoryGrid` | Zone 3 grid in match history (court-oriented) |
+| `SpearheadRackStrip` | Zone 1 spearhead strip in match history |
+| `SummaryLeaderboards` | Daily fastest/slowest + forest layout stats |
+| `MatchAnalyticsTable` | Per-session timing table |

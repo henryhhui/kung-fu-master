@@ -2,11 +2,11 @@
  * Session database — browse, filter, and analyse saved match profiles.
  */
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
-import type { ArenaTeam, MatchSession } from "@/features/match/types";
-import { ARENA_CELL_LABELS } from "@/features/game-rules/gameConstants";
+import type { MatchSession } from "@/features/match/types";
+import { sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { isTouchedSession } from "@/features/match/storage";
@@ -31,6 +31,8 @@ import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutId
 import { KeyTimingStrip } from "@/features/summary/components/KeyTimingStrip";
 import { KeyTimingAveragesTable } from "@/features/summary/components/KeyTimingAveragesTable";
 import { LiveMatchInsights } from "@/features/summary/components/LiveMatchInsights";
+import { SpearheadRackStrip } from "@/features/summary/components/SpearheadRackStrip";
+import { ArenaHistoryGrid } from "@/features/summary/components/ArenaHistoryGrid";
 import { StatCard } from "@/features/summary/components/StatCard";
 import {
   Trash2,
@@ -76,7 +78,6 @@ function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const kfmResult = sessionMetrics.kungFuMasterWinner === session.court;
-  const arenaGrid = session.tttGrid ?? Array(9).fill(null);
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
 
   return (
@@ -114,7 +115,14 @@ function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
         <KeyTimingStrip metrics={sessionMetrics} compact />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+            Zone 1 · Spearhead rack
+          </div>
+          <SpearheadRackStrip states={session.spearheadStates} court={session.court} />
+        </div>
+
         <div className="space-y-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
@@ -135,17 +143,7 @@ function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
             <Target className="h-3.5 w-3.5" />
             Zone 3 arena
           </div>
-          <div className="grid grid-cols-3 gap-1 w-fit">
-            {arenaGrid.map((cell: ArenaTeam, index) => (
-              <div
-                key={index}
-                className={`w-9 h-9 rounded-md border flex items-center justify-center text-[9px] font-mono font-bold
-                  ${cell === "blue" ? "bg-blue-500/15 border-blue-500/30 text-blue-600" : cell === "red" ? "bg-red-500/15 border-red-500/30 text-red-600" : "bg-muted/40 border-border/60 text-muted-foreground/50"}`}
-              >
-                {ARENA_CELL_LABELS[index]}
-              </div>
-            ))}
-          </div>
+          <ArenaHistoryGrid grid={session.tttGrid} court={session.court} />
         </div>
 
       </div>
@@ -250,7 +248,7 @@ function MatchGroupCard({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const isPaired = Boolean(group.red && group.blue);
+  const isPaired = Boolean(group.red && group.blue && sessionHasTeam(group.red) && sessionHasTeam(group.blue));
   const redKfm = group.red ? detectKungFuMasterWin(group.red.tttGrid) === "red" : false;
   const blueKfm = group.blue ? detectKungFuMasterWin(group.blue.tttGrid) === "blue" : false;
 
@@ -278,22 +276,16 @@ function MatchGroupCard({
           </Badge>
         )}
         <div className="flex gap-1.5 shrink-0 ml-auto">
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-              group.red ? "bg-red-500/10 text-red-600 border border-red-500/20" : "bg-muted text-muted-foreground"
-            }`}
-          >
-            RED {redKfm ? "KFM" : group.red?.totalPoints ?? "—"}
-          </span>
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-              group.blue
-                ? "bg-blue-500/10 text-blue-600 border border-blue-500/20"
-                : "bg-muted text-muted-foreground"
-            }`}
-          >
-            BLUE {blueKfm ? "KFM" : group.blue?.totalPoints ?? "—"}
-          </span>
+          {group.red && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-red-500/10 text-red-600 border-red-500/20">
+              RED {redKfm ? "KFM" : group.red.totalPoints}
+            </span>
+          )}
+          {group.blue && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-blue-500/10 text-blue-600 border-blue-500/20">
+              BLUE {blueKfm ? "KFM" : group.blue.totalPoints}
+            </span>
+          )}
         </div>
         <div className="text-[10px] text-muted-foreground font-mono shrink-0 hidden sm:block">
           {formatSessionDate(group.createdAt)}
@@ -333,6 +325,15 @@ export default function SummaryPage() {
   const [historySearch, setHistorySearch] = useState("");
   const [historyFocusMatchId, setHistoryFocusMatchId] = useState<string | null>(null);
 
+  const openMatchHistory = useCallback((matchId: string) => {
+    setSection("history");
+    setHistorySearch(matchId);
+    setHistoryFocusMatchId(matchId);
+    const base = import.meta.env.BASE_URL.replace(/\/$/, "") || "";
+    const path = `${base}/summary?section=history&match=${encodeURIComponent(matchId)}`;
+    window.history.replaceState(null, "", path);
+  }, []);
+
   useEffect(() => {
     const { section: sectionParam, match } = readSummarySearch();
     if (sectionParam) setSection(sectionParam);
@@ -364,7 +365,15 @@ export default function SummaryPage() {
     });
   }, [sessions, universityFilter]);
 
-  const matchGroups = useMemo(() => buildMatchGroups(filteredSessions), [filteredSessions]);
+  const historySessions = useMemo(() => {
+    return sessions.filter((session) => {
+      if (!isTouchedSession(session)) return false;
+      if (universityFilter !== "all" && session.university !== universityFilter) return false;
+      return true;
+    });
+  }, [sessions, universityFilter]);
+
+  const matchGroups = useMemo(() => buildMatchGroups(historySessions), [historySessions]);
 
   const filteredMatchGroups = useMemo(() => {
     const q = historySearch.trim().toUpperCase();
@@ -550,7 +559,9 @@ export default function SummaryPage() {
               </div>
             )}
 
-            {section === "timing" && <MatchAnalyticsTable sessions={filteredSessions} />}
+            {section === "timing" && (
+              <MatchAnalyticsTable sessions={filteredSessions} onOpenMatchHistory={openMatchHistory} />
+            )}
 
             {section === "leaderboards" && <SummaryLeaderboards sessions={filteredSessions} />}
 

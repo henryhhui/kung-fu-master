@@ -3,7 +3,6 @@
  */
 
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
 import { Clock, Timer } from "lucide-react";
 import type { MatchSession } from "@/features/match/types";
 import {
@@ -21,15 +20,12 @@ function timeCell(value: number | null) {
   return value === null ? "—" : formatMatchTime(value);
 }
 
-function historyHref(matchId: string) {
-  return `/summary?section=history&match=${encodeURIComponent(matchId)}`;
-}
-
 interface MatchAnalyticsTableProps {
   sessions: MatchSession[];
+  onOpenMatchHistory?: (matchId: string) => void;
 }
 
-export function MatchAnalyticsTable({ sessions }: MatchAnalyticsTableProps) {
+export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnalyticsTableProps) {
   const [mode, setMode] = useState<TimingDisplayMode>("absolute");
 
   const rows = useMemo(
@@ -129,13 +125,18 @@ export function MatchAnalyticsTable({ sessions }: MatchAnalyticsTableProps) {
             {rows.map(({ session, metrics, gear, timings }) => (
               <tr key={session.id} className="border-t border-border/50 hover:bg-muted/10 bg-card align-top">
                 <td className="px-2 py-2 font-mono">
-                  <Link
-                    href={historyHref(session.matchId)}
-                    className="text-primary hover:underline whitespace-nowrap"
-                    title={`Open ${session.matchId} in match history`}
-                  >
-                    {session.matchLabel || session.matchId}
-                  </Link>
+                  {onOpenMatchHistory ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenMatchHistory(session.matchId)}
+                      className="text-primary hover:underline whitespace-nowrap text-left"
+                      title={`Open ${session.matchId} in match history`}
+                    >
+                      {session.matchLabel || session.matchId}
+                    </button>
+                  ) : (
+                    <span className="whitespace-nowrap">{session.matchLabel || session.matchId}</span>
+                  )}
                 </td>
                 <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">
                   {formatSessionDate(session.createdAt)}

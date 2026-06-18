@@ -1,15 +1,18 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import path from "path";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-/** Vite config for HKU Robocon TrackMaster — static SPA for GitHub Pages. */
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+/** Vite config for HKU Robocon TrackMaster — static SPA (Vercel / GitHub Pages). */
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname, "src"),
+      "@": path.resolve(rootDir, "src"),
     },
   },
   build: {

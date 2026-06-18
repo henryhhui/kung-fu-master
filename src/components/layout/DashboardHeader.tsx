@@ -21,6 +21,7 @@ interface DashboardHeaderProps {
   syncStatus: SyncStatus;
   syncHint: string | null;
   courtSwitching: boolean;
+  lockCourtView?: boolean;
   joinBusy: boolean;
   joinError: string;
   onCourtSwitch: (court: CourtSide) => void;
@@ -39,6 +40,7 @@ export function DashboardHeader({
   syncStatus,
   syncHint,
   courtSwitching,
+  lockCourtView = false,
   joinBusy,
   joinError,
   onCourtSwitch,
@@ -59,14 +61,17 @@ export function DashboardHeader({
       setRecorderDraft(recorder === "—" ? "" : recorder);
     }
   }, [recorder, editingRecorder]);
+
   const startRecorderEdit = () => {
     setRecorderDraft(recorder === "—" ? "" : recorder);
     setEditingRecorder(true);
   };
+
   const cancelRecorderEdit = () => {
     setRecorderDraft(recorder === "—" ? "" : recorder);
     setEditingRecorder(false);
   };
+
   const saveRecorderEdit = () => {
     const trimmed = recorderDraft.trim();
     if (!trimmed) return;
@@ -134,7 +139,7 @@ export function DashboardHeader({
                 aria-label="Cancel recorder edit"
               >
                 <X className="h-3 w-3" />
-                </button>
+              </button>
             </form>
           ) : (
             <Badge
@@ -153,7 +158,7 @@ export function DashboardHeader({
               <button
                 key={side}
                 type="button"
-                disabled={courtSwitching}
+                disabled={courtSwitching || lockCourtView}
                 onClick={() => onCourtSwitch(side)}
                 style={{
                   backgroundColor:

@@ -16,6 +16,8 @@ export const MatchEvents = {
   fakeTouch: (block: number) => `Z2_FAKE_TOUCH_B${block + 1}`,
   arenaPlace: (court: CourtSide, cell: string) => `Z3_${court.toUpperCase()}_${cell}`,
   arenaPoke: (cell: string) => `Z3_POKE_${cell}`,
+  opponentArenaPoke: (attacker: CourtSide, victim: CourtSide, cell: string) =>
+    `Z3_${attacker.toUpperCase()}_POKE_${victim.toUpperCase()}_${cell}`,
   arenaKfsEntry: "Z3_KFS_ARENA_ENTRY",
   violation: "VIOLATION",
   kfmWin: (winner: CourtSide) => `KFM_WIN_${winner.toUpperCase()}`,
@@ -64,6 +66,32 @@ export function describeArenaPoke(cellLabel: string, points: number) {
   return {
     type: MatchEvents.arenaPoke(cellLabel),
     text: `Zone 3 · KFS removed from ${cellLabel}`,
+    points: -points,
+  };
+}
+
+export function describeOpponentArenaPoke(
+  attacker: CourtSide,
+  victim: CourtSide,
+  cellLabel: string,
+  points: number,
+) {
+  return {
+    type: MatchEvents.opponentArenaPoke(attacker, victim, cellLabel),
+    text: `Zone 3 · ${attacker.toUpperCase()} poked ${victim.toUpperCase()} KFS at ${cellLabel} (−${points} ${victim.toUpperCase()})`,
+    points: 0,
+  };
+}
+
+export function describeVictimArenaPoke(
+  attacker: CourtSide,
+  victim: CourtSide,
+  cellLabel: string,
+  points: number,
+) {
+  return {
+    type: MatchEvents.opponentArenaPoke(attacker, victim, cellLabel),
+    text: `Zone 3 · ${attacker.toUpperCase()} poked your KFS at ${cellLabel}`,
     points: -points,
   };
 }
@@ -133,6 +161,14 @@ export function isArenaPlaceEvent(type: string) {
     !type.startsWith("KFM") &&
     type !== MatchEvents.arenaKfsEntry
   );
+}
+
+export function isOpponentArenaPokeEvent(type: string) {
+  return /^Z3_(RED|BLUE)_POKE_(RED|BLUE)_/.test(type);
+}
+
+export function isOwnArenaPokeEvent(type: string) {
+  return type.startsWith("Z3_POKE_") && !isOpponentArenaPokeEvent(type);
 }
 
 export function isArenaKfsEntryEvent(type: string) {

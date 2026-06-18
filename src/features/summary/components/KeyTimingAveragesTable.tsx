@@ -62,19 +62,21 @@ export function KeyTimingAveragesTable({ sessions }: KeyTimingAveragesTableProps
           <thead className="bg-muted/20 text-muted-foreground uppercase font-mono">
             <tr>
               <th className="text-left px-2 py-2">Milestone</th>
-              <th className="px-2 py-2">Zone</th>
-              <th className="px-2 py-2">
+              <th className="px-2 py-2 text-center">Zone</th>
+              <th className="px-2 py-2 text-center">
                 {mode === "absolute" ? "Avg Match Time" : "Avg Stage Δ"}
               </th>
-              <th className="px-2 py-2">Samples</th>
+              <th className="px-2 py-2 text-center">Samples</th>
             </tr>
           </thead>
           <tbody>
             {averages.map((row: KeyTimingAverage) => (
               <tr key={row.id} className="border-t border-border/50">
                 <td className="px-2 py-1.5">{row.fullLabel}</td>
-                <td className={`px-2 py-1.5 font-bold font-mono ${ZONE_CLASS[row.zone]}`}>{row.zone}</td>
-                <td className="px-2 py-1.5 font-mono tabular-nums text-foreground">
+                <td className={`px-2 py-1.5 font-bold font-mono text-center ${ZONE_CLASS[row.zone]}`}>
+                  {row.zone}
+                </td>
+                <td className="px-2 py-1.5 font-mono tabular-nums text-foreground text-center">
                   {timeCell(mode === "absolute" ? row.averageAbsolute : row.averageStageDelta)}
                 </td>
                 <td className="px-2 py-1.5 text-center text-muted-foreground">{row.sampleCount}</td>

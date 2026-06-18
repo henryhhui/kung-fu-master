@@ -116,7 +116,7 @@ export function KeyTimingStrip({ metrics, compact = false, className = "" }: Key
       </div>
 
       <p className="px-2 pb-1.5 text-[7px] text-muted-foreground/70 font-mono">
-        Tap strip to toggle match clock ↔ time since previous milestone
+        Tap strip to toggle match clock ↔ stage Δ (Z2 KFS + Z3 rows use collection order)
       </p>
     </div>
   );

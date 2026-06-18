@@ -88,6 +88,15 @@ export function isMatchClockStarted(state: MatchTimerState, court: CourtSide): b
   return false;
 }
 
+/** True only during the live 3-minute match window (not prep, GO countdown, or after time expires). */
+export function isWithinMatchGameTime(state: MatchTimerState, court: CourtSide): boolean {
+  if (state.isPrepPhase || state.isGoCountdownRunning) return false;
+  if (!isMatchClockStarted(state, court)) return false;
+  const slice = resolveTimerSlice(state, court);
+  if (slice.isFinished) return false;
+  return computeSliceRemaining(slice) > 0;
+}
+
 export function computeSliceRemaining(slice: TimerSlice, now = Date.now()): number {
   if (!slice.isRunning || slice.runStartedAt === null) {
     return slice.remainingSeconds;

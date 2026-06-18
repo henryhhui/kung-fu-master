@@ -4,7 +4,8 @@
  * Collaborative model:
  * - Shared `matchId` (e.g. KFQ-260611-01) links two recorders.
  * - Red recorder → row id `KFQ-260611-01__red`, Blue → `KFQ-260611-01__blue`.
- * - Zone 3 arena (by cell index), spearheads (by rack index), and timer sync live between browsers.
+ * - Zone 3 arena (by cell index) and timer sync live between browsers.
+ * - Spearhead rack is per-court (shared physical rack shown with opponent picks grayed).
  */
 
 import { createContext, useContext, createElement, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
@@ -13,7 +14,9 @@ import { sessionHasTeam } from "@/features/game-rules/teamRoster";
 import {
   createSession,
   getSiblingSession,
-  isEngagedOpponentSession,
+  getCourtSession,
+  isMatchClockActiveForMatch,
+  isPairedMatch,
   mergeSharedFields,
   mergeSessionFromRemote,
   migrateSession,
@@ -26,7 +29,7 @@ import { supabase } from "@/lib/supabaseClient";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
 import { getRecorderProfile, isRecorderVerified, saveRecorderProfile } from "@/lib/recorderProfile";
-import { getPersistedActiveSessionId, getPersistedControlledSessionId, persistActiveSessionId, persistControlledSessionId } from "@/lib/activeSessionStorage";
+import { getPersistedActiveSessionId, getPersistedControlledSessionId, getPersistedSessionRestoreId, persistActiveSessionId, persistControlledSessionId } from "@/lib/activeSessionStorage";
 import { resetMatchTimerState, endMatchClock } from "@/features/match-timer/matchTimerState";
 
 export type SyncStatus = "offline" | "connecting" | "live";
@@ -72,7 +75,9 @@ export function useMatchSessionState() {
 
   const activeSessionRef = useRef<MatchSession | null>(null);
   const sessionsRef = useRef<MatchSession[]>([]);
+  const syncStatusRef = useRef<SyncStatus>(syncStatus);
   const resumeAttemptedRef = useRef(false);
+  const hydrateInFlightRef = useRef(false);
   const [controlledSessionId, setControlledSessionId] = useState<string | null>(() =>
     getPersistedControlledSessionId(),
   );
@@ -85,6 +90,10 @@ export function useMatchSessionState() {
   useEffect(() => {
     sessionsRef.current = sessions;
   }, [sessions]);
+
+  useEffect(() => {
+    syncStatusRef.current = syncStatus;
+  }, [syncStatus]);
 
   useEffect(() => {
     persistActiveSessionId(activeSession?.id ?? null);
@@ -126,7 +135,6 @@ export function useMatchSessionState() {
     const siblingId = buildRecorderRowId(session.matchId, oppositeCourt(session.court));
     const sharedPatch = {
       ttt_grid: session.tttGrid,
-      spearhead_states: session.spearheadStates,
       is_finished: session.matchFinished,
       match_timer: session.matchTimer,
       opponent_score: session.totalPoints,
@@ -158,6 +166,7 @@ export function useMatchSessionState() {
     }
 
     const mapped = (data ?? []).map((row) => mapDbRowToSession(row as Record<string, unknown>));
+    sessionsRef.current = mapped;
     setSessions(mapped);
     setSyncStatus("live");
     setSyncHint(null);
@@ -305,55 +314,95 @@ export function useMatchSessionState() {
     },
     [persistSessionRemote, claimControlledSession],
   );
-  useEffect(() => {
-    if (activeSession) return;
+  const hydratePersistedSession = useCallback(async () => {
+    if (activeSessionRef.current || hydrateInFlightRef.current) return;
     if (!isSupabaseEnabled()) return;
-    if (syncStatus === "connecting") return;
+    if (syncStatusRef.current === "connecting") return;
     if (!isRecorderVerified()) return;
-    if (resumeAttemptedRef.current) return;
 
-    const preferredId = getPersistedControlledSessionId() ?? getPersistedActiveSessionId();
+    const preferredId = getPersistedSessionRestoreId();
     if (preferredId) {
-      const persisted = sessionsRef.current.find((session) => session.id === preferredId);
-      if (persisted) {
-        resumeAttemptedRef.current = true;
-        activeSessionRef.current = persisted;
-        setActiveSession(persisted);
-        const controlledId = getPersistedControlledSessionId();
-        if (controlledId && sessionsRef.current.some((session) => session.id === controlledId)) {
-          setControlledSessionId(controlledId);
-        } else {
-          claimControlledSession(persisted);
+      hydrateInFlightRef.current = true;
+      try {
+        let session = sessionsRef.current.find((entry) => entry.id === preferredId);
+
+        if (!session) {
+          const { data, error } = await supabase
+            .from(SUPABASE_TABLE)
+            .select("*")
+            .eq("id", preferredId)
+            .maybeSingle();
+
+          if (error) {
+            console.warn("Persisted session fetch failed:", error.message);
+            return;
+          }
+
+          if (data) {
+            session = migrateSession(mapDbRowToSession(data as Record<string, unknown>));
+            const next = upsertSessionsList(sessionsRef.current, session);
+            sessionsRef.current = next;
+            setSessions(next);
+          }
         }
-        return;
+
+        if (session) {
+          activeSessionRef.current = session;
+          setActiveSession(session);
+          const controlledId = getPersistedControlledSessionId();
+          if (controlledId && sessionsRef.current.some((entry) => entry.id === controlledId)) {
+            setControlledSessionId(controlledId);
+          } else {
+            claimControlledSession(session);
+          }
+          return;
+        }
+
+        const { data: stillExists } = await supabase
+          .from(SUPABASE_TABLE)
+          .select("id")
+          .eq("id", preferredId)
+          .maybeSingle();
+        if (stillExists) return;
+
+        if (getPersistedControlledSessionId() === preferredId) {
+          persistControlledSessionId(null);
+          setControlledSessionId(null);
+        }
+        if (getPersistedActiveSessionId() === preferredId) {
+          persistActiveSessionId(null);
+        }
+      } finally {
+        hydrateInFlightRef.current = false;
       }
-      if (sessions.length === 0) return;
     }
+
+    if (resumeAttemptedRef.current) return;
 
     resumeAttemptedRef.current = true;
 
-    const run = async () => {
-      const recorder = getRecorderProfile()?.name;
-      if (!recorder) return;
+    const recorder = getRecorderProfile()?.name;
+    if (!recorder) return;
 
-      const mine = sessionsRef.current
-        .filter((session) => session.recorder === recorder)
-        .sort((a, b) => b.createdAt - a.createdAt);
-      if (mine.length > 0) {
-        activeSessionRef.current = mine[0];
-        setActiveSession(mine[0]);
-        const controlledId = getPersistedControlledSessionId();
-        if (!controlledId || !sessionsRef.current.some((session) => session.id === controlledId)) {
-          claimControlledSession(mine[0]);
-        }
-        return;
+    const mine = sessionsRef.current
+      .filter((session) => session.recorder === recorder)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    if (mine.length > 0) {
+      activeSessionRef.current = mine[0];
+      setActiveSession(mine[0]);
+      if (!getPersistedControlledSessionId()) {
+        claimControlledSession(mine[0]);
       }
+      return;
+    }
 
-      await createMatch("red", recorder);
-    };
+    await createMatch("red", recorder);
+  }, [claimControlledSession, createMatch]);
 
-    void run();
-  }, [activeSession, syncStatus, sessions, createMatch, claimControlledSession]);
+  useEffect(() => {
+    if (activeSession) return;
+    void hydratePersistedSession();
+  }, [activeSession, syncStatus, sessions, hydratePersistedSession]);
 
   /** Join an existing match on red or blue court (creates court row if host already started). */
   const joinMatch = useCallback(
@@ -465,6 +514,11 @@ export function useMatchSessionState() {
       activeSessionRef.current = null;
       setActiveSession(null);
       persistActiveSessionId(null);
+      resumeAttemptedRef.current = false;
+    }
+    if (getPersistedControlledSessionId() === id) {
+      persistControlledSessionId(null);
+      setControlledSessionId(null);
     }
   }, []);
 
@@ -492,7 +546,11 @@ export function useMatchSessionState() {
 
   /** Apply court-local state changes and optional log entries in one write (avoids realtime races). */
   const applyWritablePatch = useCallback(
-    (patch: Partial<MatchSession>, logEvents?: Omit<TimeEvent, "id">[]) => {
+    (
+      patch: Partial<MatchSession>,
+      logEvents?: Omit<TimeEvent, "id">[],
+      options?: { siblingLogEvents?: Omit<TimeEvent, "id">[] },
+    ) => {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
 
@@ -516,6 +574,27 @@ export function useMatchSessionState() {
         events,
         totalPoints,
       });
+
+      if (options?.siblingLogEvents?.length) {
+        const sibling = getSiblingSession(sessionsRef.current, current);
+        if (sibling) {
+          const loggedBase = Date.now();
+          const siblingEvents: TimeEvent[] = options.siblingLogEvents.map((event, index) => ({
+            ...event,
+            id: createEventId(),
+            loggedAt: loggedBase + index,
+          }));
+          const pointsDelta = siblingEvents.reduce((sum, event) => sum + event.points, 0);
+          updateActiveSession(
+            {
+              ...sibling,
+              events: [...sibling.events, ...siblingEvents],
+              totalPoints: sibling.totalPoints + pointsDelta,
+            },
+            { syncShared: false },
+          );
+        }
+      }
     },
     [updateActiveSession],
   );
@@ -582,17 +661,6 @@ export function useMatchSessionState() {
     [updateActiveSession],
   );
 
-  const updateArenaGrid = useCallback(
-    (index: number, team: ArenaTeam) => {
-      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
-      if (!current) return;
-      const newGrid = [...current.tttGrid] as ArenaTeam[];
-      newGrid[index] = team;
-      updateActiveSession({ ...current, tttGrid: newGrid }, { syncShared: true });
-    },
-    [updateActiveSession],
-  );
-
   const updateForestBlock = useCallback(
     (index: number, changes: Partial<ForestBlock>) => {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
@@ -600,28 +668,6 @@ export function useMatchSessionState() {
       const blocks = [...current.forestBlocks];
       blocks[index] = { ...blocks[index], ...changes };
       updateActiveSession({ ...current, forestBlocks: blocks });
-    },
-    [updateActiveSession],
-  );
-
-  const updateStaffState = useCallback(
-    (index: number, picked: boolean) => {
-      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
-      if (!current) return;
-      const states = [...current.staffStates];
-      states[index] = picked;
-      updateActiveSession({ ...current, staffStates: states });
-    },
-    [updateActiveSession],
-  );
-
-  const updateSpearheadState = useCallback(
-    (index: number, picked: boolean) => {
-      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
-      if (!current) return;
-      const states = [...current.spearheadStates];
-      states[index] = picked;
-      updateActiveSession({ ...current, spearheadStates: states }, { syncShared: true });
     },
     [updateActiveSession],
   );
@@ -634,15 +680,6 @@ export function useMatchSessionState() {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
       updateActiveSession({ ...current, recorder: trimmed });
-    },
-    [updateActiveSession],
-  );
-  
-  const renameSession = useCallback(
-    (label: string) => {
-      const current = activeSessionRef.current;
-      if (!current) return;
-      updateActiveSession({ ...current, matchLabel: label || undefined });
     },
     [updateActiveSession],
   );
@@ -674,6 +711,11 @@ export function useMatchSessionState() {
       const current = activeSessionRef.current;
       if (!current) return { ok: false as const, reason: "No active session." };
       if (current.court === court) return { ok: true as const, session: current };
+
+      const bothTeamsReady = isPairedMatch(sessionsRef.current, current.matchId);
+      if (isMatchClockActiveForMatch(sessionsRef.current, current.matchId) && !bothTeamsReady) {
+        return { ok: false as const };
+      }
 
       const recorderName = getRecorderProfile()?.name ?? current.recorder;
       const targetId = buildRecorderRowId(current.matchId, court);
@@ -797,7 +839,7 @@ export function useMatchSessionState() {
   );
 
   const siblingSession = activeSession ? getSiblingSession(sessions, activeSession) : undefined;
-  const isPaired = isEngagedOpponentSession(siblingSession);
+  const isPaired = activeSession ? isPairedMatch(sessions, activeSession.matchId) : false;
 
   /**
    * Clear match progress while keeping the same session identity/match linkage.
@@ -851,13 +893,9 @@ export function useMatchSessionState() {
     applyWritablePatch,
     updateNotes,
     updateMetadata,
-    updateArenaGrid,
     updateForestBlock,
-    updateStaffState,
-    updateSpearheadState,
-    renameSession,
-    finishMatch,
     updateRecorderName,
+    finishMatch,
     updateMatchTimer,
   };
 }
