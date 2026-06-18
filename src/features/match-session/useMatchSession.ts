@@ -15,6 +15,7 @@ import {
   getSiblingSession,
   isEngagedOpponentSession,
   mergeSharedFields,
+  mergeSessionFromRemote,
   migrateSession,
   pickSharedFields,
 } from "@/features/match/storage";
@@ -24,7 +25,7 @@ import { isSupabaseEnabled, SUPABASE_TABLE } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabaseClient";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
-import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
+import { getRecorderProfile, isRecorderVerified, saveRecorderProfile } from "@/lib/recorderProfile";
 import { getPersistedActiveSessionId, getPersistedControlledSessionId, persistActiveSessionId, persistControlledSessionId } from "@/lib/activeSessionStorage";
 import { resetMatchTimerState, endMatchClock } from "@/features/match-timer/matchTimerState";
 
@@ -182,28 +183,32 @@ export function useMatchSessionState() {
 
           const incoming = mapDbRowToSession(row);
           setSessions((previous) => {
-            const next = upsertSessionsList(previous, incoming);
+            const existing = previous.find((entry) => entry.id === incoming.id);
+            const mergedIncoming = existing
+              ? mergeSessionFromRemote(existing, incoming)
+              : incoming;
+            const next = upsertSessionsList(previous, mergedIncoming);
             setSyncStatus("live");
 
             const current = activeSessionRef.current;
             if (!current) return next;
 
-            if (incoming.id === current.id) {
-              activeSessionRef.current = incoming;
-              setActiveSession(incoming);
+            if (mergedIncoming.id === current.id) {
+              activeSessionRef.current = mergedIncoming;
+              setActiveSession(mergedIncoming);
               return next;
             }
 
-            if (incoming.matchId === current.matchId && incoming.court !== current.court) {
+            if (mergedIncoming.matchId === current.matchId && mergedIncoming.court !== current.court) {
               const red = next.find((entry) => entry.matchId === current.matchId && entry.court === "red");
               const blue = next.find((entry) => entry.matchId === current.matchId && entry.court === "blue");
-              const merged = mergeSharedFields(current, pickSharedFields(incoming));
+              const merged = mergeSharedFields(current, pickSharedFields(mergedIncoming));
               const matchTimer = resolveMatchTimerHost(red, blue, merged.matchTimer);
               const withOpponent = {
                 ...merged,
                 matchTimer,
-                opponentScore: incoming.totalPoints,
-                opponentTeam: incoming.team ?? incoming.university ?? merged.opponentTeam,
+                opponentScore: mergedIncoming.totalPoints,
+                opponentTeam: mergedIncoming.team ?? mergedIncoming.university ?? merged.opponentTeam,
               };
               activeSessionRef.current = withOpponent;
               setActiveSession(withOpponent);
@@ -485,6 +490,36 @@ export function useMatchSessionState() {
     [updateActiveSession],
   );
 
+  /** Apply court-local state changes and optional log entries in one write (avoids realtime races). */
+  const applyWritablePatch = useCallback(
+    (patch: Partial<MatchSession>, logEvents?: Omit<TimeEvent, "id">[]) => {
+      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
+      if (!current) return;
+
+      let events = current.events;
+      let totalPoints = current.totalPoints;
+
+      if (logEvents?.length) {
+        const loggedBase = Date.now();
+        const newEvents: TimeEvent[] = logEvents.map((event, index) => ({
+          ...event,
+          id: createEventId(),
+          loggedAt: loggedBase + index,
+        }));
+        events = [...events, ...newEvents];
+        totalPoints += logEvents.reduce((sum, event) => sum + event.points, 0);
+      }
+
+      updateActiveSession({
+        ...current,
+        ...patch,
+        events,
+        totalPoints,
+      });
+    },
+    [updateActiveSession],
+  );
+
   const addEvent = useCallback(
     (event: Omit<TimeEvent, "id">) => {
       addEvents([event]);
@@ -591,6 +626,18 @@ export function useMatchSessionState() {
     [updateActiveSession],
   );
 
+  const updateRecorderName = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      saveRecorderProfile(trimmed);
+      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
+      if (!current) return;
+      updateActiveSession({ ...current, recorder: trimmed });
+    },
+    [updateActiveSession],
+  );
+  
   const renameSession = useCallback(
     (label: string) => {
       const current = activeSessionRef.current;
@@ -801,6 +848,7 @@ export function useMatchSessionState() {
     deleteSession,
     addEvent,
     addEvents,
+    applyWritablePatch,
     updateNotes,
     updateMetadata,
     updateArenaGrid,
@@ -809,6 +857,7 @@ export function useMatchSessionState() {
     updateSpearheadState,
     renameSession,
     finishMatch,
+    updateRecorderName,
     updateMatchTimer,
   };
 }

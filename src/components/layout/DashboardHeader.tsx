@@ -2,8 +2,8 @@
  * Dashboard top bar — mobile-friendly, read-only match ID, join by ID.
  */
 
-import { useState } from "react";
-import { BarChart2, LogIn, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BarChart2, Check, LogIn, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
@@ -28,6 +28,7 @@ interface DashboardHeaderProps {
   onNewMatch: () => void;
   onOpenSummary: () => void;
   onReset: () => void;
+  onRecorderChange: (name: string) => void;
 }
 
 export function DashboardHeader({
@@ -45,10 +46,33 @@ export function DashboardHeader({
   onNewMatch,
   onOpenSummary,
   onReset,
+  onRecorderChange,
 }: DashboardHeaderProps) {
   const [joinInput, setJoinInput] = useState("");
   const [joinCourt, setJoinCourt] = useState<CourtSide>("red");
+  const [editingRecorder, setEditingRecorder] = useState(false);
+  const [recorderDraft, setRecorderDraft] = useState("");
   const recorder = getRecorderProfile()?.name ?? activeSession.recorder ?? "—";
+
+  useEffect(() => {
+    if (!editingRecorder) {
+      setRecorderDraft(recorder === "—" ? "" : recorder);
+    }
+  }, [recorder, editingRecorder]);
+  const startRecorderEdit = () => {
+    setRecorderDraft(recorder === "—" ? "" : recorder);
+    setEditingRecorder(true);
+  };
+  const cancelRecorderEdit = () => {
+    setRecorderDraft(recorder === "—" ? "" : recorder);
+    setEditingRecorder(false);
+  };
+  const saveRecorderEdit = () => {
+    const trimmed = recorderDraft.trim();
+    if (!trimmed) return;
+    onRecorderChange(trimmed);
+    setEditingRecorder(false);
+  };
 
   const submitJoin = (event: React.FormEvent) => {
     event.preventDefault();
@@ -78,9 +102,51 @@ export function DashboardHeader({
 
       <div className="px-2 sm:px-3 pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-          <Badge variant="secondary" className="text-[9px] h-5 shrink-0 max-w-[160px]">
-            <span className="truncate">Rec: {recorder}</span>
-          </Badge>
+          {editingRecorder ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveRecorderEdit();
+              }}
+              className="flex items-center gap-1 shrink-0"
+            >
+              <input
+                type="text"
+                value={recorderDraft}
+                onChange={(event) => setRecorderDraft(event.target.value)}
+                placeholder="Recorder name"
+                className="h-7 w-[120px] sm:w-[140px] px-1.5 text-[10px] glass-input"
+                aria-label="Recorder name"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={!recorderDraft.trim()}
+                className="btn-glass h-7 px-1.5 disabled:opacity-40"
+                aria-label="Save recorder name"
+              >
+                <Check className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={cancelRecorderEdit}
+                className="btn-glass h-7 px-1.5"
+                aria-label="Cancel recorder edit"
+              >
+                <X className="h-3 w-3" />
+                </button>
+            </form>
+          ) : (
+            <Badge
+              variant="secondary"
+              className="text-[9px] h-5 shrink-0 max-w-[180px] cursor-pointer hover:bg-secondary/80"
+              onClick={startRecorderEdit}
+              title="Edit recorder name"
+            >
+              <span className="truncate">Rec: {recorder}</span>
+              <Pencil className="h-2.5 w-2.5 ml-1 opacity-60" />
+            </Badge>
+          )}
 
           <div className="flex items-center gap-0.5 shrink-0">
             {(["red", "blue"] as const).map((side) => (

@@ -44,7 +44,7 @@ import { getCourtSession, isTouchedSession } from "@/features/match/storage";
 import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
 import { getPersistedActiveSessionId } from "@/lib/activeSessionStorage";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
-import { computeSliceRemaining, resetMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { computeSliceRemaining, endMatchClock, resetMatchTimerState } from "@/features/match-timer/matchTimerState";
 
 function getMatchElapsedSeconds(timer = resetMatchTimerState("red")): number {
   if (timer.isPrepPhase) return 0;
@@ -72,15 +72,14 @@ export default function DashboardPage() {
     loadSession,
     addEvent,
     addEvents,
+    applyWritablePatch,
     updateNotes,
     updateMetadata,
-    updateArenaGrid,
     updateForestBlock,
-    updateStaffState,
-    updateSpearheadState,
     resetSessionData,
     finishMatch,
     updateMatchTimer,
+    updateRecorderName,
     syncStatus,
     syncHint,
     isCloudEnabled,
@@ -137,8 +136,14 @@ export default function DashboardPage() {
       const elapsed = timer ? getMatchElapsedSeconds(timer) : 0;
       addEvent({ matchTime: isPrepPhase ? 0 : elapsed, type, description, points });
     },
-    [addEvent, activeSession?.matchTimer, court, isPrepPhase],
+    [addEvent, activeSession?.matchTimer, isPrepPhase],
   );
+
+  const currentMatchTime = useCallback(() => {
+    const timer = activeSession?.matchTimer;
+    const elapsed = timer ? getMatchElapsedSeconds(timer) : 0;
+    return isPrepPhase ? 0 : elapsed;
+  }, [activeSession?.matchTimer, isPrepPhase]);
 
   const handleClearCurrentSessionData = () => {
     if (!window.confirm("Are you sure you want to clear all scoring grids, logs, and reset the timer for this session?")) {
@@ -180,8 +185,9 @@ export default function DashboardPage() {
   const r1ArenaPlacedCount = arenaGrid.filter((team, index) => team === court && ARENA_CELLS[index].row === 1).length;
   const r2ArenaPlacedCount = arenaGrid.filter((team, index) => team === court && ARENA_CELLS[index].row !== 1).length;
 
+  const scoringSession = controlledSession ?? activeSession;
   const weaponsAssembled =
-    activeSession?.events.filter((event) => isWeaponAssemblyEvent(event.type)).length ?? 0;
+    scoringSession?.events.filter((event) => isWeaponAssemblyEvent(event.type)).length ?? 0;
 
   const activeStaffCount = staffStates.filter(Boolean).length;
   const activeSpearheadCount = spearheadStates.filter(Boolean).length;
@@ -196,7 +202,7 @@ export default function DashboardPage() {
   const r2CollectedCount = forestBlocks.filter((block) => block.kfsType === "r2" && block.collected).length;
   const totalCollectedKfs = r1CollectedCount + r2CollectedCount;
   const kfsArenaEntryCount =
-    activeSession?.events.filter((event) => isArenaKfsEntryEvent(event.type)).length ?? 0;
+    scoringSession?.events.filter((event) => isArenaKfsEntryEvent(event.type)).length ?? 0;
 
   const setupComplete = r1ScrollCount === 3 && r2ScrollCount === 4 && fakeScrollCount === 1;
   const hasAssembledWeapon = weaponsAssembled > 0;
@@ -213,21 +219,28 @@ export default function DashboardPage() {
   const handleStaffPickup = (index: number) => {
     if (!canLogEvents) return;
     const nextState = !staffStates[index];
-    updateStaffState(index, nextState);
+    const states = [...staffStates];
+    states[index] = nextState;
     const event = describeStaffPickup(index, nextState);
-    logEvent(event.type, event.text, event.points);
+    applyWriteablePatch(
+      { staffStates: states }
+      [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+    );
   };
 
   const handleSpearheadPickup = (index: number) => {
     if (!canLogEvents) return;
     const nextState = !spearheadStates[index];
-    // Rule alignment: max 4 spearheads per team, and never more than taken staffs.
     if (nextState && (activeSpearheadCount >= 4 || activeSpearheadCount >= activeStaffCount)) {
       return;
     }
-    updateSpearheadState(index, nextState);
+    const states = [...spearheadStates];
+    states[index] = nextState;
     const event = describeSpearheadPickup(index, nextState);
-    logEvent(event.type, event.text, event.points);
+    applyWriteablePatch(
+      { spearheadStates: states }
+      [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+    );
   };
 
   const handleWeaponAssembly = () => {
@@ -252,9 +265,13 @@ export default function DashboardPage() {
       const block = forestBlocks[blockIndex];
       if (!block.kfsType || block.collected || !hasAssembledWeapon) return;
 
-      updateForestBlock(blockIndex, { collected: true });
+      const blocks = [...forestBlocks];
+      blocks[blockIndex] = { ...block, collected: true };
       const event = describeForestCollect(blockIndex, block.kfsType);
-      logEvent(event.type, event.text, event.points);
+      applyWriteablePatch(
+        { forestBlocks: blocks }
+        [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+      );
     }
   };
 
@@ -263,9 +280,7 @@ export default function DashboardPage() {
 
     const cell = ARENA_CELLS[cellIndex];
     const currentOccupant = arenaGrid[cellIndex];
-    const timer = activeSession?.matchTimer;
-    const elapsed = timer ? getMatchElapsedSeconds(timer) : 0;
-    const matchTime = isPrepPhase ? 0 : elapsed;
+    const matchTime = currentMatchTime();
 
     if (currentOccupant === null) {
       const isR1Row = cell.row === 1;
@@ -274,24 +289,37 @@ export default function DashboardPage() {
 
       const newGrid = [...arenaGrid] as ArenaTeam[];
       newGrid[cellIndex] = court || "red";
-      updateArenaGrid(cellIndex, court || "red");
       const placeEvent = describeArenaPlace(court || "red", cell.label, cell.points);
 
       const winner = detectKungFuMasterWin(newGrid);
       if (winner) {
         const kfmEvent = describeKfmWin(winner);
-        addEvents([
-          { matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points },
-          { matchTime, type: kfmEvent.type, description: kfmEvent.text, points: kfmEvent.points },
-        ]);
-        finishMatch();
+        const timer = activeSession?.matchTimer;
+        applyWritablePatch(
+          {
+            tttGrid: newGrid,
+            matchFinished: true,
+            matchTimer: timer ? endMatchClock(timer) : undefined,
+          },
+          [
+            { matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points },
+            { matchTime, type: kfmEvent.type, description: kfmEvent.text, points: kfmEvent.points },
+          ],
+        );
       } else {
-        logEvent(placeEvent.type, placeEvent.text, placeEvent.points);
+        applyWritablePatch(
+          { tttGrid: newGrid },
+          [{ matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points }],
+        );
       }
     } else if (currentOccupant === court) {
-      updateArenaGrid(cellIndex, null);
+      const newGrid = [...arenaGrid] as ArenaTeam[];
+      newGrid[cellIndex] = null;
       const pokeEvent = describeArenaPoke(cell.label, cell.points);
-      logEvent(pokeEvent.type, pokeEvent.text, pokeEvent.points);
+      applyWritablePatch(
+        { tttGrid: newGrid },
+        [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
+      );
     }
   };
 
@@ -429,6 +457,7 @@ export default function DashboardPage() {
         }
         onOpenSummary={() => setLocation("/summary")}
         onReset={handleClearCurrentSessionData}
+        onRecorderChange={updateRecorderName}
       />
 
       <main className="flex-1 p-2 flex flex-col gap-2 overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden lg:p-1.5 lg:gap-1.5">
