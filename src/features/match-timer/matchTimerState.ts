@@ -128,13 +128,25 @@ export function freezeSlice(slice: TimerSlice, now = Date.now()): TimerSlice {
 /** Stop the match clock immediately (Kung Fu Master win or manual end). */
 export function endMatchClock(state: MatchTimerState, now = Date.now()): MatchTimerState {
   const stopped = freezeGoCountdown(state, now);
-  const frozen = freezeSlice(stopped.shared, now);
+  const frozenShared = freezeSlice(stopped.shared, now);
+  const frozenRed = freezeSlice(stopped.red, now);
+  const frozenBlue = freezeSlice(stopped.blue, now);
   return {
     ...stopped,
     isPrepRunning: false,
     isPrepPhase: false,
     shared: {
-      ...frozen,
+      ...frozenShared,
+      isRunning: false,
+      isFinished: true,
+    },
+    red: {
+      ...frozenRed,
+      isRunning: false,
+      isFinished: true,
+    },
+    blue: {
+      ...frozenBlue,
       isRunning: false,
       isFinished: true,
     },

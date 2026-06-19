@@ -210,11 +210,7 @@ export function LoginPage({
               </div>
               )}
 
-              {intent === "new" && (
-                <p className="text-[10px] text-muted-foreground/80 leading-relaxed px-0.5">
-                  A new match gets the next ID for today (01, 02, …) — not an existing one.
-                </p>
-              )}
+              {intent === "new" && null}
 
               <div className="space-y-1.5">
                 <FieldLabel>Your court</FieldLabel>
@@ -237,11 +233,7 @@ export function LoginPage({
                 </div>
               )}
 
-              {intent === "join" && (
-                <p className="text-[10px] text-muted-foreground/80 leading-relaxed px-0.5">
-                  Join the opposite court only during setup — once match phase starts, that court is locked.
-                </p>
-              )}
+              {intent === "join" && null}
 
               {error && (
                 <p className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-lg px-3 py-2">
