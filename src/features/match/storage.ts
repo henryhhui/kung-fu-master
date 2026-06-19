@@ -2,6 +2,7 @@
  * Match session factories and shared-field helpers (cloud persistence via Supabase).
  */
 
+import { SPEARHEAD_RACK_SIZE, DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import { getForestBlockHeight } from "@/features/game-rules/meihuaForest";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
@@ -25,7 +26,10 @@ function normalizeStaffStates(states?: boolean[]): boolean[] {
 }
 
 function normalizeSpearheadStates(states?: boolean[]): boolean[] {
-  return states?.length === 6 ? states : Array(6).fill(false);
+  if (states?.length === SPEARHEAD_RACK_SIZE) return states;
+  if (states?.length === 4) return [...states, false, false];
+  if (states?.length === 6) return states;
+  return Array(SPEARHEAD_RACK_SIZE).fill(false);
 }
 
 function normalizeArenaGrid(grid?: ArenaTeam[]): ArenaTeam[] {
@@ -34,7 +38,7 @@ function normalizeArenaGrid(grid?: ArenaTeam[]): ArenaTeam[] {
 
 export function migrateSession(session: MatchSession): MatchSession {
   const matchId = session.matchId ?? session.id.split("__")[0] ?? session.id;
-  const court = session.court ?? "red";
+  const court = session.court ?? DEFAULT_COURT;
   const focusTeam = session.team ?? session.university;
   const roster = focusTeam ? findTeam(focusTeam) : undefined;
 
@@ -82,9 +86,9 @@ export function createSession(options: CreateSessionOptions): MatchSession {
     tttGrid: sharedTemplate?.tttGrid ?? (Array(9).fill(null) as ArenaTeam[]),
     forestBlocks: createDefaultForestBlocks(),
     staffStates: Array(4).fill(false),
-    spearheadStates: Array(6).fill(false),
+    spearheadStates: Array(SPEARHEAD_RACK_SIZE).fill(false),
     matchFinished: sharedTemplate?.matchFinished ?? false,
-    matchTimer: sharedTemplate?.matchTimer ?? createDefaultMatchTimerState("red"),
+    matchTimer: sharedTemplate?.matchTimer ?? createDefaultMatchTimerState(court),
     createdAt: Date.now(),
   });
 }
@@ -122,12 +126,14 @@ function mergeEvents(local: TimeEvent[], remote: TimeEvent[]): TimeEvent[] {
   });
 }
 
-function sumEventPoints(events: TimeEvent[]): number {
+export function sumEventPoints(events: TimeEvent[]): number {
   return events.reduce((sum, event) => sum + event.points, 0);
 }
 
 function mergeArenaGrid(local: ArenaTeam[], remote: ArenaTeam[]): ArenaTeam[] {
-  return local.map((cell, index) => cell ?? remote[index] ?? null) as ArenaTeam[];
+  if (remote?.length !== 9) return local;
+  // Shared grid — remote row is authoritative (either recorder may update via sync).
+  return [...remote] as ArenaTeam[];
 }
 
 /** Merge a realtime row into local state without dropping newer local events. */
@@ -174,12 +180,6 @@ export function getCourtSession(
   return sessions.find((entry) => entry.matchId === matchId && entry.court === court);
 }
 
-/** Opponent court counts as paired only once a team is selected (not TBC). */
-export function isEngagedOpponentSession(session?: MatchSession): boolean {
-  if (!session) return false;
-  return sessionHasTeam(session);
-}
-
 /** Both courts have teams — enables paired timer sync and court switching during match clock. */
 export function isPairedMatch(sessions: MatchSession[], matchId: string): boolean {
   const red = getCourtSession(sessions, matchId, "red");
@@ -199,13 +199,12 @@ export function isMatchClockActiveForMatch(
   return false;
 }
 
-/** Show in match history / join lists (includes open courts waiting for a recorder). */
+/**
+ * A session appears in history once the 3-minute match clock has started (or match finished).
+ * TBD / prep-only drafts are excluded — same rule as Summary analytics.
+ */
 export function appearsInMatchHistory(session: MatchSession): boolean {
-  if (isTouchedSession(session)) return true;
-  if (sessionHasTeam(session)) return true;
-  if (session.events.length > 0) return true;
-  if (session.recorder?.trim()) return true;
-  return false;
+  return isTouchedSession(session);
 }
 
 /**
@@ -215,4 +214,29 @@ export function appearsInMatchHistory(session: MatchSession): boolean {
 export function isTouchedSession(session: MatchSession): boolean {
   if (session.matchFinished) return true;
   return isMatchClockStarted(session.matchTimer, session.court);
+}
+
+/**
+ * Whether a court row should be written to Supabase.
+ * The first row for a match id is kept as the join anchor; empty TBD sibling drafts stay local only.
+ */
+export function shouldPersistSessionToCloud(
+  session: MatchSession,
+  allSessions: MatchSession[],
+): boolean {
+  if (isTouchedSession(session)) return true;
+  if (sessionHasTeam(session)) return true;
+  const matchRows = allSessions.filter((entry) => entry.matchId === session.matchId);
+  return matchRows.length <= 1;
+}
+
+/** Court is part of the live match UI (team picked, clock started, or this recorder's owned row). */
+export function isEngagedCourtSession(
+  session: MatchSession | undefined,
+  ownedSessionId?: string | null,
+): boolean {
+  if (!session) return false;
+  if (session.id === ownedSessionId) return true;
+  if (sessionHasTeam(session)) return true;
+  return isTouchedSession(session);
 }

@@ -2,11 +2,12 @@
  * Match event log — newest first, zone chips, correct time labels.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList } from "lucide-react";
 import { formatEventLogLabel } from "@/features/match/events/matchEvents";
 import type { TimeEvent } from "@/features/match/types";
 import { formatEventMatchTime, getEventZone } from "@/lib/formatEventTime";
+import { formatMatchTime, parseMatchTimeInput } from "@/lib/matchTimeFormat";
 import { Badge } from "@/components/ui/badge";
 
 const ZONE_STYLES: Record<string, string> = {
@@ -22,6 +23,8 @@ interface EventLogProps {
   compact?: boolean;
   className?: string;
   autoScroll?: boolean;
+  editable?: boolean;
+  onEventTimeChange?: (eventId: string, matchTime: number) => void;
 }
 
 export function EventLog({
@@ -30,8 +33,12 @@ export function EventLog({
   compact = false,
   className = "",
   autoScroll = true,
+  editable = false,
+  onEventTimeChange,
 }: EventLogProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTime, setDraftTime] = useState("");
   const ordered = useMemo(
     () =>
       [...events].sort((a, b) => {
@@ -48,6 +55,15 @@ export function EventLog({
     if (!autoScroll || ordered.length === 0) return;
     listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [ordered.length, ordered[0]?.id, autoScroll]);
+
+  const commitTimeEdit = (eventId: string) => {
+    const parsed = parseMatchTimeInput(draftTime);
+    if (parsed !== null && onEventTimeChange) {
+      onEventTimeChange(eventId, parsed);
+    }
+    setEditingId(null);
+    setDraftTime("");
+  };
 
   if (ordered.length === 0) {
     return (
@@ -75,9 +91,40 @@ export function EventLog({
             } ${event.points < 0 ? "bg-red-500/[0.04]" : ""} ${isLatest ? "bg-primary/[0.03]" : ""}`}
           >
             <div className="shrink-0 w-14 text-right">
-              <time className="text-[10px] font-mono tabular-nums text-muted-foreground block leading-tight">
-                {formatEventMatchTime(event.matchTime, event.type)}
-              </time>
+              {editable && editingId === event.id ? (
+                <input
+                  type="text"
+                  value={draftTime}
+                  onChange={(e) => setDraftTime(e.target.value)}
+                  onBlur={() => commitTimeEdit(event.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitTimeEdit(event.id);
+                    if (e.key === "Escape") {
+                      setEditingId(null);
+                      setDraftTime("");
+                    }
+                  }}
+                  placeholder="M:SS.CS"
+                  className="w-full h-6 px-0.5 text-[9px] font-mono text-right border rounded bg-background"
+                  autoFocus
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled={!editable || !onEventTimeChange}
+                  onClick={() => {
+                    if (!editable || !onEventTimeChange) return;
+                    setEditingId(event.id);
+                    setDraftTime(formatMatchTime(event.matchTime));
+                  }}
+                  className={`text-[10px] font-mono tabular-nums block leading-tight w-full text-right ${
+                    editable ? "text-primary hover:underline cursor-pointer" : "text-muted-foreground cursor-default"
+                  }`}
+                  title={editable ? "Edit match time (MM:SS.CS)" : undefined}
+                >
+                  {formatEventMatchTime(event.matchTime, event.type)}
+                </button>
+              )}
               {zone && (
                 <span
                   className={`inline-block mt-0.5 text-[8px] font-bold font-mono px-1 py-px rounded border ${zoneClass}`}

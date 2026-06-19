@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
 import type { CourtSide, MatchSession } from "@/features/match/types";
-import { COURT_BLUE_RGB, COURT_RED_RGB } from "@/features/game-rules/gameConstants";
+import { COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import { getRecorderProfile } from "@/lib/recorderProfile";
 import { DEFAULT_MATCH_ID_HINT } from "@/features/match/ids";
 import { cn } from "@/lib/utils";
@@ -51,7 +51,7 @@ export function DashboardHeader({
   onRecorderChange,
 }: DashboardHeaderProps) {
   const [joinInput, setJoinInput] = useState("");
-  const [joinCourt, setJoinCourt] = useState<CourtSide>("red");
+  const [joinCourt, setJoinCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [editingRecorder, setEditingRecorder] = useState(false);
   const [recorderDraft, setRecorderDraft] = useState("");
   const recorder = getRecorderProfile()?.name ?? activeSession.recorder ?? "—";

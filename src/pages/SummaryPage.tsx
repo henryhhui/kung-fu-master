@@ -6,7 +6,8 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
 import type { MatchSession } from "@/features/match/types";
-import { sessionHasTeam } from "@/features/game-rules/teamRoster";
+import { sessionHasTeam, teamsForDropdown, getSessionTeamName } from "@/features/game-rules/teamRoster";
+import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { isTouchedSession } from "@/features/match/storage";
@@ -70,12 +71,24 @@ function readSummarySearch() {
 
 interface SessionRowProps {
   session: MatchSession;
+  opponentTeam?: string;
   onLoad: () => void;
   onDelete: () => void;
+  onTeamChange: (teamValue: string) => void;
+  onEventTimeChange: (eventId: string, matchTime: number) => void;
 }
 
-function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
+function SessionRow({
+  session,
+  opponentTeam,
+  onLoad,
+  onDelete,
+  onTeamChange,
+  onEventTimeChange,
+}: SessionRowProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { revision: rosterRevision } = useTeamRobotNames();
+  const teamOptions = useMemo(() => teamsForDropdown(), [rosterRevision]);
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const kfmResult = sessionMetrics.kungFuMasterWinner === session.court;
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
@@ -88,7 +101,35 @@ function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
             <span className={`text-[11px] font-bold uppercase ${courtColor}`}>{session.court}</span>
             <span className="font-mono text-[10px] text-muted-foreground">{formatSessionDate(session.createdAt)}</span>
           </div>
-          <div className="text-sm font-semibold truncate">{session.team ?? session.university ?? "—"}</div>
+          <div className="text-sm font-semibold truncate">
+            <Select
+              value={session.team ?? session.university ?? ""}
+              onValueChange={onTeamChange}
+            >
+              <SelectTrigger className="h-8 text-xs font-semibold glass-input border-white/55 max-w-full">
+                <SelectValue placeholder="Select team…" />
+              </SelectTrigger>
+              <SelectContent>
+                {teamOptions.map((team) => {
+                  const takenByOpponent =
+                    Boolean(opponentTeam?.trim()) &&
+                    team.value === opponentTeam &&
+                    team.value !== (session.team ?? session.university);
+                  return (
+                    <SelectItem
+                      key={team.value}
+                      value={team.value}
+                      disabled={takenByOpponent}
+                      className={`text-xs${takenByOpponent ? " opacity-40" : ""}`}
+                    >
+                      {team.label}
+                      {takenByOpponent ? " · other court" : ""}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
           {session.recorder && (
             <Badge variant="outline" className="text-[9px] font-normal">Rec: {session.recorder}</Badge>
           )}
@@ -154,7 +195,14 @@ function SessionRow({ session, onLoad, onDelete }: SessionRowProps) {
           Event log
         </div>
         <div className="rounded-lg border border-border/60 overflow-hidden max-h-44">
-          <EventLog events={session.events} compact autoScroll={false} className="max-h-44" />
+          <EventLog
+            events={session.events}
+            compact
+            autoScroll={false}
+            editable
+            className="max-h-44"
+            onEventTimeChange={onEventTimeChange}
+          />
         </div>
       </div>
 
@@ -240,11 +288,15 @@ function MatchGroupCard({
   group,
   onLoad,
   onDelete,
+  onTeamChange,
+  onEventTimeChange,
   defaultExpanded = false,
 }: {
   group: MatchGroup;
   onLoad: (session: MatchSession) => void;
   onDelete: (id: string) => void;
+  onTeamChange: (sessionId: string, teamValue: string) => void;
+  onEventTimeChange: (sessionId: string, eventId: string, matchTime: number) => void;
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -296,10 +348,28 @@ function MatchGroupCard({
         <div className="border-t border-border/60 p-2 space-y-2 bg-muted/5">
           <div className={`grid gap-2 ${group.red && group.blue ? "lg:grid-cols-2" : "grid-cols-1"}`}>
             {group.red && (
-              <SessionRow session={group.red} onLoad={() => onLoad(group.red!)} onDelete={() => onDelete(group.red!.id)} />
+              <SessionRow
+                session={group.red}
+                opponentTeam={group.blue?.team ?? group.blue?.university}
+                onLoad={() => onLoad(group.red!)}
+                onDelete={() => onDelete(group.red!.id)}
+                onTeamChange={(team) => onTeamChange(group.red!.id, team)}
+                onEventTimeChange={(eventId, matchTime) =>
+                  onEventTimeChange(group.red!.id, eventId, matchTime)
+                }
+              />
             )}
             {group.blue && (
-              <SessionRow session={group.blue} onLoad={() => onLoad(group.blue!)} onDelete={() => onDelete(group.blue!.id)} />
+              <SessionRow
+                session={group.blue}
+                opponentTeam={group.red?.team ?? group.red?.university}
+                onLoad={() => onLoad(group.blue!)}
+                onDelete={() => onDelete(group.blue!.id)}
+                onTeamChange={(team) => onTeamChange(group.blue!.id, team)}
+                onEventTimeChange={(eventId, matchTime) =>
+                  onEventTimeChange(group.blue!.id, eventId, matchTime)
+                }
+              />
             )}
           </div>
         </div>
@@ -316,12 +386,12 @@ const SECTION_LABELS: Record<SummarySection, string> = {
 };
 
 export default function SummaryPage() {
-  const { sessions, activeSession, loadSession, deleteSession, syncStatus, syncHint } =
+  const { sessions, activeSession, loadSession, deleteSession, syncStatus, syncHint, updateSessionTeam, updateSessionEventTime } =
     useMatchSession();
   const [location, setLocation] = useLocation();
   const historyRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<SummarySection>("overview");
-  const [universityFilter, setUniversityFilter] = useState<string>("all");
+  const [teamFilter, setTeamFilter] = useState<string>("all");
   const [historySearch, setHistorySearch] = useState("");
   const [historyFocusMatchId, setHistoryFocusMatchId] = useState<string | null>(null);
 
@@ -351,29 +421,29 @@ export default function SummaryPage() {
     return () => window.clearTimeout(timer);
   }, [section, historyFocusMatchId]);
 
-  const universities = useMemo(() => {
-    const values = Array.from(new Set(sessions.filter((s) => s.university).map((s) => s.university!)));
-    const nonHku = values.filter((value) => value !== "HKU").sort((a, b) => a.localeCompare(b));
-    return values.includes("HKU") ? ["HKU", ...nonHku] : nonHku;
+  const teamOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const session of sessions) {
+      const team = getSessionTeamName(session);
+      if (team) values.add(team);
+    }
+    const hkuFirst = ["HKU - Virtus", "HKU - Sapientia"];
+    const ordered = hkuFirst.filter((team) => values.has(team));
+    const rest = Array.from(values)
+      .filter((team) => !hkuFirst.includes(team))
+      .sort((a, b) => a.localeCompare(b));
+    return [...ordered, ...rest];
   }, [sessions]);
 
-  const filteredSessions = useMemo(() => {
+  const touchedSessions = useMemo(() => {
     return sessions.filter((session) => {
       if (!isTouchedSession(session)) return false;
-      if (universityFilter !== "all" && session.university !== universityFilter) return false;
+      if (teamFilter !== "all" && getSessionTeamName(session) !== teamFilter) return false;
       return true;
     });
-  }, [sessions, universityFilter]);
+  }, [sessions, teamFilter]);
 
-  const historySessions = useMemo(() => {
-    return sessions.filter((session) => {
-      if (!isTouchedSession(session)) return false;
-      if (universityFilter !== "all" && session.university !== universityFilter) return false;
-      return true;
-    });
-  }, [sessions, universityFilter]);
-
-  const matchGroups = useMemo(() => buildMatchGroups(historySessions), [historySessions]);
+  const matchGroups = useMemo(() => buildMatchGroups(touchedSessions), [touchedSessions]);
 
   const filteredMatchGroups = useMemo(() => {
     const q = historySearch.trim().toUpperCase();
@@ -388,8 +458,8 @@ export default function SummaryPage() {
   }, [matchGroups, historySearch]);
 
   const globalStats = useMemo(() => {
-    if (filteredSessions.length === 0) return null;
-    const metricsPerSession = filteredSessions.map(computeMatchSessionMetrics);
+    if (touchedSessions.length === 0) return null;
+    const metricsPerSession = touchedSessions.map(computeMatchSessionMetrics);
     const avg = (values: (number | null)[]) => {
       const valid = values.filter((v): v is number => v !== null);
       return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
@@ -419,9 +489,9 @@ export default function SummaryPage() {
       fastestKfmTime: kfmTimes.length ? Math.min(...kfmTimes) : null,
       fastestArenaEntryTime: arenaEntryTimes.length ? Math.min(...arenaEntryTimes) : null,
       kungFuMasterWins: kfmWins,
-      averageScore: filteredSessions.reduce((s, x) => s + x.totalPoints, 0) / filteredSessions.length,
+      averageScore: touchedSessions.reduce((s, x) => s + x.totalPoints, 0) / touchedSessions.length,
     };
-  }, [filteredSessions]);
+  }, [touchedSessions]);
 
   return (
     <PageShell>
@@ -453,18 +523,18 @@ export default function SummaryPage() {
               </SelectContent>
             </Select>
 
-            {universities.length > 0 && (
-              <Select value={universityFilter} onValueChange={setUniversityFilter}>
-                <SelectTrigger className="h-7 text-[10px] w-full sm:w-40 glass-input border-white/55">
+            {teamOptions.length > 0 && (
+              <Select value={teamFilter} onValueChange={setTeamFilter}>
+                <SelectTrigger className="h-7 text-[10px] w-full sm:w-48 glass-input border-white/55">
                   <SelectValue placeholder="Team filter" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all" className="text-xs">
                     All teams
                   </SelectItem>
-                  {universities.map((uni) => (
-                    <SelectItem key={uni} value={uni} className="text-xs">
-                      {uni}
+                  {teamOptions.map((team) => (
+                    <SelectItem key={team} value={team} className="text-xs">
+                      {team}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -497,7 +567,7 @@ export default function SummaryPage() {
           <LiveMatchInsights session={activeSession} onOpenDashboard={() => setLocation("/")} />
         )}
 
-        {filteredSessions.length === 0 ? (
+        {touchedSessions.length === 0 ? (
           <div className="text-center py-20 rounded-xl border border-dashed border-white/50 bg-white/25 backdrop-blur-md">
             <BarChart2 className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
             <p className="text-[11px] text-muted-foreground font-medium">No sessions yet</p>
@@ -513,8 +583,8 @@ export default function SummaryPage() {
                 <section className="glass-panel p-4 sm:p-5 bg-gradient-to-br from-primary/[0.08] via-white/40 to-white/30">
                   <div className="text-[10px] text-primary uppercase tracking-wider font-semibold flex items-center gap-2 mb-4">
                     <Trophy className="h-4 w-4" />
-                    Fleet overview — {filteredSessions.length} session
-                    {filteredSessions.length !== 1 ? "s" : ""}
+                    Fleet overview — {touchedSessions.length} session
+                    {touchedSessions.length !== 1 ? "s" : ""}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                     <StatCard
@@ -551,19 +621,19 @@ export default function SummaryPage() {
                       label="Avg score"
                       value={`${globalStats.averageScore.toFixed(0)}pt`}
                     />
-                    <StatCard label="KFM wins" value={`${globalStats.kungFuMasterWins}/${filteredSessions.length}`} accent="primary" />
+                    <StatCard label="KFM wins" value={`${globalStats.kungFuMasterWins}/${touchedSessions.length}`} accent="primary" />
                   </div>
                 </section>
 
-                <KeyTimingAveragesTable sessions={filteredSessions} />
+                <KeyTimingAveragesTable sessions={touchedSessions} />
               </div>
             )}
 
             {section === "timing" && (
-              <MatchAnalyticsTable sessions={filteredSessions} onOpenMatchHistory={openMatchHistory} />
+              <MatchAnalyticsTable sessions={touchedSessions} onOpenMatchHistory={openMatchHistory} />
             )}
 
-            {section === "leaderboards" && <SummaryLeaderboards sessions={filteredSessions} />}
+            {section === "leaderboards" && <SummaryLeaderboards sessions={touchedSessions} />}
 
             {section === "history" && (
               <div ref={historyRef} className="space-y-3">
@@ -595,6 +665,8 @@ export default function SummaryPage() {
                         setLocation("/");
                       }}
                       onDelete={deleteSession}
+                      onTeamChange={updateSessionTeam}
+                      onEventTimeChange={updateSessionEventTime}
                     />
                   ))
                 )}

@@ -62,6 +62,12 @@ export function parseForestLayoutId(raw: string): number | null {
   return index;
 }
 
+/** Random catalog ID in Z2-00001 … Z2-57960 for practice lookups. */
+export function randomForestLayoutCatalogId(): string {
+  const index = 1 + Math.floor(Math.random() * FOREST_LAYOUT_CATALOG_SIZE);
+  return formatForestLayoutId(index);
+}
+
 /** Parse catalog or custom ID (Z2-00001 or Z2-C-0001). */
 export function parseAnyForestLayoutId(raw: string): string | null {
   const trimmed = raw.trim().toUpperCase();

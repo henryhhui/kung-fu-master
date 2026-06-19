@@ -91,8 +91,10 @@ function ExtremesTable({
                 <th className="text-left px-2 py-2">Metric</th>
                 <th className="px-2 py-2 text-center">Robot</th>
                 <th className="px-2 py-2 text-center">Fastest</th>
+                <th className="text-left px-2 py-2">Team</th>
                 <th className="text-left px-2 py-2">Session</th>
                 <th className="px-2 py-2 text-center">Slowest</th>
+                <th className="text-left px-2 py-2">Team</th>
                 <th className="text-left px-2 py-2">Session</th>
               </tr>
             </thead>
@@ -104,10 +106,12 @@ function ExtremesTable({
                   <td className="px-2 py-1.5 font-mono text-emerald-600 tabular-nums text-center">
                     {row.fastest ? formatMatchTime(row.fastest.time) : "—"}
                   </td>
+                  <td className="px-2 py-1.5 truncate max-w-[120px] font-medium">{row.fastest?.team ?? "—"}</td>
                   <td className="px-2 py-1.5 truncate max-w-[100px]">{row.fastest?.label ?? "—"}</td>
                   <td className="px-2 py-1.5 font-mono text-red-500 tabular-nums text-center">
                     {row.slowest ? formatMatchTime(row.slowest.time) : "—"}
                   </td>
+                  <td className="px-2 py-1.5 truncate max-w-[120px] font-medium">{row.slowest?.team ?? "—"}</td>
                   <td className="px-2 py-1.5 truncate max-w-[100px]">{row.slowest?.label ?? "—"}</td>
                 </tr>
               ))}
@@ -133,6 +137,7 @@ function ForestLayoutTable({ rows }: { rows: ForestLayoutStats[] }) {
         <table className="w-full min-w-max text-[10px]">
           <thead className="bg-muted/20 text-muted-foreground uppercase font-mono">
             <tr>
+              <th className="text-left px-2 py-2">Team</th>
               <th className="text-left px-2 py-2">Court</th>
               <th className="text-left px-2 py-2">Z2 ID</th>
               <th className="text-left px-2 py-2">Summary</th>
@@ -145,6 +150,9 @@ function ForestLayoutTable({ rows }: { rows: ForestLayoutStats[] }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.layoutKey} className="border-t border-border/50">
+                <td className="px-2 py-1.5 font-medium truncate max-w-[140px]" title={row.team}>
+                  {row.team}
+                </td>
                 <td
                   className={`px-2 py-1.5 font-bold uppercase ${
                     row.court === "red" ? "text-red-400" : "text-blue-400"
@@ -166,14 +174,14 @@ function ForestLayoutTable({ rows }: { rows: ForestLayoutStats[] }) {
                 </td>
                 <td className="px-2 py-1.5 font-mono text-muted-foreground">{row.layoutLabel}</td>
                 <td className="px-2 py-1.5 text-center">{row.sessionCount}</td>
-                <td className="px-2 py-1.5 font-mono text-emerald-600 text-center">
-                  {row.fastestKfs ? `${formatMatchTime(row.fastestKfs.time)} · ${row.fastestKfs.label}` : "—"}
+                <td className="px-2 py-1.5 font-mono text-emerald-600 text-center tabular-nums">
+                  {row.fastestKfs ? formatMatchTime(row.fastestKfs.time) : "—"}
                 </td>
-                <td className="px-2 py-1.5 font-mono text-red-500 text-center">
-                  {row.slowestKfs ? `${formatMatchTime(row.slowestKfs.time)} · ${row.slowestKfs.label}` : "—"}
+                <td className="px-2 py-1.5 font-mono text-red-500 text-center tabular-nums">
+                  {row.slowestKfs ? formatMatchTime(row.slowestKfs.time) : "—"}
                 </td>
-                <td className="px-2 py-1.5 font-mono text-primary text-center">
-                  {row.fastestKfm ? `${formatMatchTime(row.fastestKfm.time)} · ${row.fastestKfm.label}` : "—"}
+                <td className="px-2 py-1.5 font-mono text-primary text-center tabular-nums">
+                  {row.fastestKfm ? formatMatchTime(row.fastestKfm.time) : "—"}
                 </td>
               </tr>
             ))}

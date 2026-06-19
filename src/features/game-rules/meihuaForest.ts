@@ -7,10 +7,20 @@
 
 import type { CourtSide, ScrollType } from "@/features/match/types";
 
-/** Block indices in dashboard render order (top→bottom, mirrored for blue court). */
+/** Column order left→right — red IN 3,2,1 OUT; blue OUT 1,2,3 IN. */
+export function getForestColumnOrder(court: CourtSide): readonly [number, number, number] {
+  return court === "red" ? [2, 1, 0] : [0, 1, 2];
+}
+
+/** Side labels for Zone 2 — aligned with Zone 1 staff rack per court. */
+export function getForestSideLabels(court: CourtSide): { left: "IN" | "OUT"; right: "IN" | "OUT" } {
+  return court === "blue" ? { left: "OUT", right: "IN" } : { left: "IN", right: "OUT" };
+}
+
+/** Block indices in dashboard render order (top→bottom, entrance row 1–3 left→right). */
 export function getForestBlockRenderOrder(court: CourtSide): number[] {
   const rows = [3, 2, 1, 0];
-  const columns = court === "blue" ? [2, 1, 0] : [0, 1, 2];
+  const columns = getForestColumnOrder(court);
   return rows.flatMap((row) => columns.map((col) => row * 3 + col));
 }
 
@@ -40,19 +50,30 @@ export function getForestBlockColor(blockNumber: number): string {
   return "rgb(42, 113, 56)";
 }
 
-/** Per-court KFS palette — lighter tints than the court side colour; fake is always red. */
+/** Standard red for fake KFS on every court. */
+export const KFS_FAKE_COLOR = "rgb(239, 68, 68)"; // red-500
+
+/** Per-court KFS bar colours — high contrast pairs; readable beside white labels on green blocks. */
 export const KFS_PALETTE = {
   red: {
-    r1: "rgb(252, 165, 165)", // red-300 — softer than court red
-    r2: "rgb(251, 191, 36)", // amber — original R2
-    fake: "rgb(239, 68, 68)",
+    r1: "rgb(239, 68, 68)", // red-500
+    r2: "rgb(245, 158, 11)", // amber-500 — warm gold, distinct from R1
+    fake: KFS_FAKE_COLOR,
   },
   blue: {
-    r1: "rgb(56, 189, 248)", // sky — original R1
-    r2: "rgb(147, 197, 253)", // blue-300 — softer than court blue
-    fake: "rgb(239, 68, 68)",
+    r1: "rgb(34, 211, 238)", // cyan-400 — bright aqua
+    r2: "rgb(99, 102, 241)", // indigo-500 — deep violet-blue
+    fake: KFS_FAKE_COLOR,
   },
 } as const;
+
+/** Short label for scroll type on forest block buttons. */
+export function getForestScrollLabel(scrollType: ScrollType): string | null {
+  if (scrollType === "r1") return "R1";
+  if (scrollType === "r2") return "R2";
+  if (scrollType === "fake") return "F";
+  return null;
+}
 
 /** Indicator dot colour shown at the bottom of a block for its scroll type. */
 export function getScrollIndicatorColor(scrollType: ScrollType, court: CourtSide = "red"): string {
@@ -77,11 +98,11 @@ export function getKfsBadgeClass(court: CourtSide, kind: "r1" | "r2" | "fake"): 
     return `${base} bg-red-500/15 text-red-700 border-red-500/30`;
   }
   if (court === "red") {
-    if (kind === "r1") return `${base} bg-red-400/20 text-red-800 border-red-400/40`;
-    return `${base} bg-amber-500/15 text-amber-900 border-amber-500/30`;
+    if (kind === "r1") return `${base} bg-red-500/20 text-red-900 border-red-500/40`;
+    return `${base} bg-amber-500/20 text-amber-950 border-amber-500/40`;
   }
-  if (kind === "r1") return `${base} bg-sky-500/15 text-sky-800 border-sky-500/30`;
-  return `${base} bg-blue-400/20 text-blue-900 border-blue-400/40`;
+  if (kind === "r1") return `${base} bg-cyan-400/20 text-cyan-950 border-cyan-500/40`;
+  return `${base} bg-indigo-500/20 text-indigo-950 border-indigo-500/40`;
 }
 
 /**

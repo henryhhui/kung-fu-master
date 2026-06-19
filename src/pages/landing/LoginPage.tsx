@@ -14,7 +14,9 @@ import {
   User,
 } from "lucide-react";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
+import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import type { CourtSide } from "@/features/match/types";
 import { DEFAULT_MATCH_ID_HINT, normalizeMatchIdInput } from "@/features/match/ids";
 import { getRecorderProfile, saveRecorderProfile } from "@/lib/recorderProfile";
@@ -44,33 +46,6 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CourtToggle({ court, onChange }: { court: CourtSide; onChange: (court: CourtSide) => void }) {
-  return (
-    <div className="flex gap-1 p-0.5 rounded-lg bg-muted/40 border border-border/50">
-      {(["red", "blue"] as const).map((side) => {
-        const active = court === side;
-        return (
-          <button
-            key={side}
-            type="button"
-            onClick={() => onChange(side)}
-            className={cn(
-              "flex-1 py-2 text-[10px] font-bold uppercase rounded-md transition-all",
-              active
-                ? side === "red"
-                  ? "bg-red-600 text-white shadow-sm"
-                  : "bg-blue-600 text-white shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {side}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function LoginPage({
   basePath,
   syncStatus,
@@ -83,7 +58,7 @@ export function LoginPage({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [matchIdInput, setMatchIdInput] = useState("");
-  const [court, setCourt] = useState<CourtSide>("red");
+  const [court, setCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -232,7 +207,7 @@ export function LoginPage({
 
               <div className="space-y-1.5">
                 <FieldLabel>Your court</FieldLabel>
-                <CourtToggle court={court} onChange={setCourt} />
+                <CourtSideToggle court={court} onChange={setCourt} variant="pill" className="w-full" />
               </div>
 
               {intent === "join" && (

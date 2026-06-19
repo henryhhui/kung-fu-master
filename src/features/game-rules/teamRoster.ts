@@ -50,8 +50,6 @@ export const COMPETITION_TEAMS: TeamRosterEntry[] = [
   { value: "PolyU - Redbricks", label: "PolyU - Redbricks", uni: "PolyU", robot1: "R1", robot2: "R2" },
 ];
 
-export const PRACTICE_TEAMS = COMPETITION_TEAMS.filter((team) => team.uni === "HKU");
-
 export const DEFAULT_TEAM = "HKU - Virtus";
 /** @deprecated Use DEFAULT_TEAM */
 export const DEFAULT_PRACTICE_TEAM = DEFAULT_TEAM;
@@ -69,15 +67,32 @@ export function teamSelectPayload(value: string) {
   const roster = findTeam(value);
   return {
     team: value,
-    university: value,
+    university: roster?.uni ?? value.split(" - ")[0]?.trim(),
     robot1: roster?.robot1 ?? "R1",
     robot2: roster?.robot2 ?? "R2",
   };
 }
 
-export function opponentOptions(myTeam: string | undefined, pool: TeamRosterEntry[]): TeamRosterEntry[] {
-  if (!myTeam) return pool;
-  return pool.filter((team) => team.value !== myTeam);
+/** Institution code (e.g. HKU) for filters — works with legacy rows that stored full team name. */
+export function getSessionInstitution(session?: {
+  team?: string;
+  university?: string;
+}): string | undefined {
+  const name = session?.team ?? session?.university;
+  if (!name?.trim()) return undefined;
+  const roster = findTeam(name);
+  if (roster) return roster.uni;
+  if (session?.university && !session.university.includes(" - ")) return session.university;
+  return name.split(" - ")[0]?.trim();
+}
+
+/** Full team label for display and summary filters. */
+export function getSessionTeamName(session?: {
+  team?: string;
+  university?: string;
+}): string | undefined {
+  const name = session?.team ?? session?.university;
+  return name?.trim() || undefined;
 }
 
 export function sessionHasTeam(session?: { team?: string; university?: string }): boolean {

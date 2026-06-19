@@ -229,7 +229,3 @@ export function computeKeyTimingAverages(sessions: MatchSession[]): KeyTimingAve
     };
   });
 }
-
-export function getKeyTimingDefinition(id: string): KeyTimingDefinition | undefined {
-  return KEY_TIMING_MILESTONES.find((definition) => definition.id === id);
-}

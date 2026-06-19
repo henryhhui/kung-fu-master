@@ -13,6 +13,7 @@ import {
 } from "@/features/match-analytics/keyTimings";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { buildSessionGearSummary } from "@/features/match-analytics/sessionGearLabel";
+import { isWeaponAssemblyEvent } from "@/features/match/events/matchEvents";
 import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutIdLink";
 import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
 
@@ -56,7 +57,13 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
     const r1 = rows.reduce((sum, row) => sum + row.gear.r1Count, 0) / rows.length;
     const r2 = rows.reduce((sum, row) => sum + row.gear.r2Count, 0) / rows.length;
     const all = rows.reduce((sum, row) => sum + row.gear.allKfsCount, 0) / rows.length;
-    return { r1, r2, all };
+    const weapons =
+      rows.reduce(
+        (sum, row) =>
+          sum + (row.session.events?.filter((event) => isWeaponAssemblyEvent(event.type)).length ?? 0),
+        0,
+      ) / rows.length;
+    return { r1, r2, all, weapons };
   }, [rows]);
 
   if (sessions.length === 0) return null;
@@ -195,18 +202,20 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
                   {timeCell(mode === "absolute" ? avg.averageAbsolute : avg.averageStageDelta)}
                 </td>
               ))}
+              <td className="px-2 py-2 text-muted-foreground text-center">—</td>
+              <td className="px-2 py-2 text-muted-foreground text-center">—</td>
+              <td className="px-2 py-2 font-mono tabular-nums text-primary text-center">
+                {avgGear ? avgGear.r1.toFixed(1) : "—"}
+              </td>
+              <td className="px-2 py-2 font-mono tabular-nums text-primary text-center">
+                {avgGear ? avgGear.r2.toFixed(1) : "—"}
+              </td>
               <td className="px-2 py-2 font-mono tabular-nums text-primary text-center">
                 {avgGear ? avgGear.all.toFixed(1) : "—"}
               </td>
-              <td className="px-2 py-2 text-muted-foreground">—</td>
-              <td className="px-2 py-2 font-mono tabular-nums text-primary">
-                {avgGear ? avgGear.r1.toFixed(1) : "—"}
+              <td className="px-2 py-2 font-mono tabular-nums text-primary text-center">
+                {avgGear ? avgGear.weapons.toFixed(1) : "—"}
               </td>
-              <td className="px-2 py-2 font-mono tabular-nums text-primary">
-                {avgGear ? avgGear.r2.toFixed(1) : "—"}
-              </td>
-              <td className="px-2 py-2 text-muted-foreground">—</td>
-              <td className="px-2 py-2 text-muted-foreground">—</td>
               <td className="px-2 py-2 font-mono tabular-nums text-primary text-right">
                 {avgScore ?? "—"}
               </td>

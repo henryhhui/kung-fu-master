@@ -18,7 +18,6 @@ interface MatchTimerPanelProps {
   controlCourt?: CourtSide;
   timerSynced: boolean;
   hasMyTeam: boolean;
-  setupComplete: boolean;
   matchFinished?: boolean;
   className?: string;
   canLogViolation?: boolean;
@@ -32,7 +31,6 @@ export function MatchTimerPanel({
   controlCourt,
   timerSynced,
   hasMyTeam,
-  setupComplete,
   matchFinished = false,
   className,
   canLogViolation = false,
@@ -44,14 +42,13 @@ export function MatchTimerPanel({
     activeSession,
     controlCourt,
     timerSynced,
-    setupComplete,
     matchFinished,
     onTimerChange,
     onEnterMatchPhase,
   });
 
   const canStartSetup = hasMyTeam;
-  const canEnterMatch = setupComplete && hasMyTeam;
+  const canEnterMatch = hasMyTeam;
   const prepExpired = timer.isPrepPhase && timer.prepSecondsLeft <= 0 && !timer.isPrepRunning;
   const matchClockStarted =
     timer.isRunning || timer.isFinished || timer.remainingSeconds < MATCH_DURATION_SECONDS;
@@ -70,7 +67,7 @@ export function MatchTimerPanel({
       ? "5s GO Countdown"
       : timer.isPrepPhase
         ? prepExpired
-          ? "Setup — finish Zone 2"
+          ? "Setup — prep ended"
           : "1-Min Prep"
         : "3-Min Match";
 
@@ -91,7 +88,6 @@ export function MatchTimerPanel({
   const showGoButton =
     !matchFinished &&
     !timer.isPrepPhase &&
-    setupComplete &&
     !matchClockStarted &&
     !timer.isRunning &&
     !timer.isGoCountdownRunning &&
@@ -180,7 +176,7 @@ export function MatchTimerPanel({
                     matchFinished ||
                     !timer.canControl ||
                     !canStartSetup ||
-                    (!timer.isPrepPhase && (!setupComplete || timer.isFinished))
+                    (!timer.isPrepPhase && timer.isFinished)
                   }
                   className="h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-30 shadow-sm"
                 >
@@ -217,12 +213,6 @@ export function MatchTimerPanel({
         {!hasMyTeam && !matchFinished && (
           <p className="text-[9px] text-amber-700 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1 font-mono text-center">
             Select your team before setup
-          </p>
-        )}
-
-        {timer.isPrepPhase && !setupComplete && prepExpired && (
-          <p className="text-[9px] text-amber-700 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1 font-mono text-center">
-            Prep time ended — complete Zone 2 setup
           </p>
         )}
 

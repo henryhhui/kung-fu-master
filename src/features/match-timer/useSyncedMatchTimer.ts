@@ -29,7 +29,6 @@ interface UseSyncedMatchTimerOptions {
   activeSession: MatchSession | null;
   controlCourt?: CourtSide;
   timerSynced: boolean;
-  setupComplete: boolean;
   matchFinished?: boolean;
   onTimerChange: (timer: MatchTimerState, syncShared?: boolean) => void;
   onEnterMatchPhase?: () => void;
@@ -39,7 +38,6 @@ export function useSyncedMatchTimer({
   activeSession,
   controlCourt,
   timerSynced,
-  setupComplete,
   matchFinished = false,
   onTimerChange,
   onEnterMatchPhase,
@@ -91,7 +89,7 @@ export function useSyncedMatchTimer({
   }, [timerState, canControl, publish]);
 
   const enterMatchPhase = useCallback(() => {
-    if (!timerState || !canControl || !setupComplete) return;
+    if (!timerState || !canControl) return;
     publish({
       ...freezePrep(timerState),
       ...resetGoCountdown(freezePrep(timerState)),
@@ -99,19 +97,19 @@ export function useSyncedMatchTimer({
       isPrepRunning: false,
     });
     onEnterMatchPhase?.();
-  }, [timerState, canControl, setupComplete, publish, onEnterMatchPhase]);
+  }, [timerState, canControl, publish, onEnterMatchPhase]);
 
   const startGoCountdownTimer = useCallback(() => {
-    if (!timerState || !canControl || isPrepPhase || !setupComplete || isRunning) return;
+    if (!timerState || !canControl || isPrepPhase || isRunning) return;
     publish(startGoCountdown(resetGoCountdown(timerState)));
-  }, [timerState, canControl, isPrepPhase, setupComplete, isRunning, publish]);
+  }, [timerState, canControl, isPrepPhase, isRunning, publish]);
 
   const startMatchTimer = useCallback(() => {
-    if (!timerState || !canControl || isPrepPhase || !setupComplete || isGoCountdownRunning) return;
+    if (!timerState || !canControl || isPrepPhase || isGoCountdownRunning) return;
     const frozenGo = freezeGoCountdown(timerState);
     const nextSlice = startSlice(frozenGo.shared);
     publish({ ...resetGoCountdown(frozenGo), shared: nextSlice });
-  }, [timerState, canControl, isPrepPhase, setupComplete, isGoCountdownRunning, publish]);
+  }, [timerState, canControl, isPrepPhase, isGoCountdownRunning, publish]);
 
   const stopGoCountdownTimer = useCallback(() => {
     if (!timerState || !canControl || !timerState.isGoCountdownRunning) return;
@@ -163,7 +161,6 @@ export function useSyncedMatchTimer({
   const setPrepPhase = useCallback(
     (enabled: boolean) => {
       if (!timerState || !canControl) return;
-      if (!enabled && !setupComplete) return;
       if (!enabled) {
         enterMatchPhase();
         return;
@@ -176,7 +173,7 @@ export function useSyncedMatchTimer({
         shared: freezeSlice(timerState.shared),
       });
     },
-    [timerState, canControl, setupComplete, enterMatchPhase, publish],
+    [timerState, canControl, enterMatchPhase, publish],
   );
 
   // Prep timer ends at 0 — stay in setup phase for Zone 2 layout
@@ -232,5 +229,3 @@ export function useSyncedMatchTimer({
     setPrepPhase,
   };
 }
-
-export { formatClockDisplay as formatPrepClock };

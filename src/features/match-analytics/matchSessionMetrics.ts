@@ -75,7 +75,16 @@ function firstZ3RowTime(events: MatchSession["events"], row: 1 | 2 | 3): number 
 
 export function buildForestLayoutKey(session: MatchSession): string {
   const blocks = (session.forestBlocks ?? []).map((block) => block.kfsType ?? "-").join("");
-  return `${session.court}:${blocks}`;
+  const team = session.team ?? session.university ?? "—";
+  return `${team}:${session.court}:${blocks}`;
+}
+
+export function formatSessionLeaderboardLabel(session: MatchSession): string {
+  return session.matchLabel || session.matchId;
+}
+
+export function formatSessionTeamLabel(session: MatchSession): string {
+  return session.team ?? session.university ?? "—";
 }
 
 export function buildEquipmentStatsLabel(session: MatchSession, weaponCount: number): string {
@@ -147,8 +156,8 @@ export interface DailyRobotExtremes {
   date: string;
   metric: string;
   robot: "R1" | "R2" | "Team";
-  fastest: { time: number; sessionId: string; label: string } | null;
-  slowest: { time: number; sessionId: string; label: string } | null;
+  fastest: { time: number; sessionId: string; label: string; team: string } | null;
+  slowest: { time: number; sessionId: string; label: string; team: string } | null;
 }
 
 const DAILY_TIMING_METRICS: Array<{
@@ -184,10 +193,6 @@ export function formatSessionDayLabel(dayKey: string): string {
   });
 }
 
-export function formatSessionDay(timestamp: number): string {
-  return formatSessionDayLabel(getSessionDayKey(timestamp));
-}
-
 /** Unique session days, newest first. */
 export function listSessionDayKeys(sessions: MatchSession[]): string[] {
   const keys = new Set<string>();
@@ -217,9 +222,19 @@ export function computeDailyRobotExtremes(
         .map((session) => {
           const metrics = computeMatchSessionMetrics(session);
           const time = metrics[def.key];
-          return typeof time === "number" ? { time, sessionId: session.id, label: session.matchLabel || session.matchId } : null;
+          return typeof time === "number"
+            ? {
+                time,
+                sessionId: session.id,
+                label: formatSessionLeaderboardLabel(session),
+                team: formatSessionTeamLabel(session),
+              }
+            : null;
         })
-        .filter((entry): entry is { time: number; sessionId: string; label: string } => entry !== null);
+        .filter(
+          (entry): entry is { time: number; sessionId: string; label: string; team: string } =>
+            entry !== null,
+        );
 
       if (entries.length === 0) continue;
 
@@ -242,11 +257,12 @@ export interface ForestLayoutStats {
   layoutKey: string;
   layoutLabel: string;
   forestLayoutId: string | null;
+  team: string;
   court: MatchSession["court"];
   sessionCount: number;
-  fastestKfs: { time: number; sessionId: string; label: string } | null;
-  slowestKfs: { time: number; sessionId: string; label: string } | null;
-  fastestKfm: { time: number; sessionId: string; label: string } | null;
+  fastestKfs: { time: number; sessionId: string; label: string; team: string } | null;
+  slowestKfs: { time: number; sessionId: string; label: string; team: string } | null;
+  fastestKfm: { time: number; sessionId: string; label: string; team: string } | null;
 }
 
 export function computeForestLayoutStats(sessions: MatchSession[]): ForestLayoutStats[] {
@@ -268,23 +284,40 @@ export function computeForestLayoutStats(sessions: MatchSession[]): ForestLayout
     const kfsTimes = metrics
       .map(({ session, m }) =>
         m.firstScrollCollectedTime !== null
-          ? { time: m.firstScrollCollectedTime, sessionId: session.id, label: session.matchLabel || session.matchId }
+          ? {
+              time: m.firstScrollCollectedTime,
+              sessionId: session.id,
+              label: formatSessionLeaderboardLabel(session),
+              team: formatSessionTeamLabel(session),
+            }
           : null,
       )
-      .filter((entry): entry is { time: number; sessionId: string; label: string } => entry !== null);
+      .filter(
+        (entry): entry is { time: number; sessionId: string; label: string; team: string } =>
+          entry !== null,
+      );
 
     const kfmTimes = metrics
       .map(({ session, m }) =>
         m.kungFuMasterTime !== null
-          ? { time: m.kungFuMasterTime, sessionId: session.id, label: session.matchLabel || session.matchId }
+          ? {
+              time: m.kungFuMasterTime,
+              sessionId: session.id,
+              label: formatSessionLeaderboardLabel(session),
+              team: formatSessionTeamLabel(session),
+            }
           : null,
       )
-      .filter((entry): entry is { time: number; sessionId: string; label: string } => entry !== null);
+      .filter(
+        (entry): entry is { time: number; sessionId: string; label: string; team: string } =>
+          entry !== null,
+      );
 
     return {
       layoutKey,
       layoutLabel: buildForestLayoutLabel(groupSessions[0]),
       forestLayoutId: resolveForestLayoutId(groupSessions[0].forestBlocks ?? []),
+      team: formatSessionTeamLabel(groupSessions[0]),
       court: groupSessions[0].court,
       sessionCount: groupSessions.length,
       fastestKfs: kfsTimes.length ? kfsTimes.reduce((a, b) => (a.time < b.time ? a : b)) : null,

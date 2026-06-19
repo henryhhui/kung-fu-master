@@ -88,12 +88,12 @@ export function isMatchClockStarted(state: MatchTimerState, court: CourtSide): b
   return false;
 }
 
-/** True only during the live 3-minute match window (not prep, GO countdown, or after time expires). */
+/** True only while the 3-minute match clock is actively running (paused/stopped = no scoring). */
 export function isWithinMatchGameTime(state: MatchTimerState, court: CourtSide): boolean {
   if (state.isPrepPhase || state.isGoCountdownRunning) return false;
   if (!isMatchClockStarted(state, court)) return false;
   const slice = resolveTimerSlice(state, court);
-  if (slice.isFinished) return false;
+  if (slice.isFinished || !slice.isRunning) return false;
   return computeSliceRemaining(slice) > 0;
 }
 

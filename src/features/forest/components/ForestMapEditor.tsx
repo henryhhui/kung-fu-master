@@ -3,11 +3,12 @@
  */
 
 import type { CourtSide, ForestBlock, ScrollType } from "@/features/match/types";
+import { ForestBlockLabels } from "@/features/forest/components/ForestBlockLabels";
 import {
   cycleForestScrollType,
   getForestBlockColor,
   getForestBlockRenderOrder,
-  getKfsIndicatorStyle,
+  getForestSideLabels,
 } from "@/features/game-rules/meihuaForest";
 
 interface ForestMapEditorProps {
@@ -26,17 +27,19 @@ export function ForestMapEditor({
   disabled = false,
 }: ForestMapEditorProps) {
   const renderOrder = getForestBlockRenderOrder(court);
+  const sideLabels = getForestSideLabels(court);
   const r1Count = blocks.filter((b) => b.kfsType === "r1").length;
   const r2Count = blocks.filter((b) => b.kfsType === "r2").length;
   const fakeCount = blocks.filter((b) => b.kfsType === "fake").length;
-  const cellClass = size === "lg" ? "h-12 w-12 sm:h-14 sm:w-14 text-sm" : "h-10 w-10 sm:h-11 sm:w-11 text-xs";
+  const cellClass = size === "lg" ? "h-12 w-12 sm:h-14 sm:w-14" : "h-10 w-10 sm:h-11 sm:w-11";
+  const labelSize = size === "lg" ? "lg" : "md";
 
   return (
     <div className="inline-flex flex-col gap-1">
       <div className="flex justify-between text-[6px] font-mono uppercase text-muted-foreground/50 px-0.5">
-        <span>{court === "blue" ? "IN" : "OUT"}</span>
+        <span>{sideLabels.left}</span>
         <span>{court}</span>
-        <span>{court === "blue" ? "OUT" : "IN"}</span>
+        <span>{sideLabels.right}</span>
       </div>
       <div className="grid grid-cols-3 gap-1 w-fit">
         {renderOrder.map((blockIndex) => {
@@ -58,22 +61,21 @@ export function ForestMapEditor({
                 onBlockChange(blockIndex, next);
               }}
               style={{ backgroundColor: getForestBlockColor(blockNumber) }}
-              className={`relative rounded-md border border-white/15 flex items-center justify-center font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-50 ${cellClass}`}
+              className={`relative rounded-md border border-white/15 flex items-center justify-center overflow-hidden shadow-sm transition-transform active:scale-95 disabled:opacity-50 ${cellClass}`}
             >
-              {blockNumber}
-              {block.kfsType && (
-                <span
-                  className="absolute bottom-0.5 left-1 right-1 h-1 rounded-full"
-                  style={getKfsIndicatorStyle(block.kfsType, court)}
-                />
-              )}
+              <ForestBlockLabels
+                blockNumber={blockNumber}
+                kfsType={block.kfsType}
+                court={court}
+                size={labelSize}
+              />
             </button>
           );
         })}
       </div>
       <div className="flex gap-2 text-[9px] font-mono justify-center pt-1">
-        <span className={court === "red" ? "text-red-700" : "text-sky-700"}>R1 {r1Count}/3</span>
-        <span className={court === "red" ? "text-amber-800" : "text-blue-800"}>R2 {r2Count}/4</span>
+        <span className={court === "red" ? "text-red-600" : "text-cyan-600"}>R1 {r1Count}/3</span>
+        <span className={court === "red" ? "text-amber-600" : "text-indigo-600"}>R2 {r2Count}/4</span>
         <span className="text-red-600">Fake {fakeCount}/1</span>
       </div>
     </div>

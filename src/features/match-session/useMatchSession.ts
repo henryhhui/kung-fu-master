@@ -10,7 +10,8 @@
 
 import { createContext, useContext, createElement, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import type { ArenaTeam, CourtSide, ForestBlock, MatchSession, TimeEvent } from "@/features/match/types";
-import { sessionHasTeam } from "@/features/game-rules/teamRoster";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
+import { clearTeamPayload, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
 import {
   createSession,
   getSiblingSession,
@@ -21,6 +22,8 @@ import {
   mergeSessionFromRemote,
   migrateSession,
   pickSharedFields,
+  shouldPersistSessionToCloud,
+  sumEventPoints,
 } from "@/features/match/storage";
 import { buildRecorderRowId, oppositeCourt } from "@/features/match/ids";
 import { mapDbRowToSession, mapSessionToDbRow } from "@/features/match-session/supabaseMapper";
@@ -105,6 +108,10 @@ export function useMatchSessionState() {
         return { ok: false as const, message: "Cloud database not configured." };
       }
 
+      if (!shouldPersistSessionToCloud(session, sessionsRef.current)) {
+        return { ok: true as const };
+      }
+
       const { error } = await supabase
         .from(SUPABASE_TABLE)
         .upsert(mapSessionToDbRow(session), { onConflict: "id" });
@@ -131,6 +138,7 @@ export function useMatchSessionState() {
 
     const sibling = getSiblingSession(sessionsRef.current, session);
     if (!sibling) return;
+    if (!shouldPersistSessionToCloud(sibling, sessionsRef.current)) return;
 
     const siblingId = buildRecorderRowId(session.matchId, oppositeCourt(session.court));
     const sharedPatch = {
@@ -396,7 +404,7 @@ export function useMatchSessionState() {
       return;
     }
 
-    await createMatch("red", recorder);
+    await createMatch(DEFAULT_COURT, recorder);
   }, [claimControlledSession, createMatch]);
 
   useEffect(() => {
@@ -574,6 +582,13 @@ export function useMatchSessionState() {
         events,
         totalPoints,
       });
+
+      if (patch.tttGrid) {
+        const sibling = getSiblingSession(sessionsRef.current, current);
+        if (sibling) {
+          updateActiveSession({ ...sibling, tttGrid: patch.tttGrid }, { syncShared: false });
+        }
+      }
 
       if (options?.siblingLogEvents?.length) {
         const sibling = getSiblingSession(sessionsRef.current, current);
@@ -870,6 +885,51 @@ export function useMatchSessionState() {
     );
   }, [updateActiveSession]);
 
+  /** Patch any saved session (match history edits) — persists and refreshes analytics. */
+  const patchSessionById = useCallback(
+    (sessionId: string, patch: Partial<MatchSession>) => {
+      const current = sessionsRef.current.find((entry) => entry.id === sessionId);
+      if (!current) return;
+
+      let merged: MatchSession = { ...current, ...patch };
+      if (patch.events) {
+        merged = { ...merged, totalPoints: sumEventPoints(merged.events) };
+      }
+
+      updateActiveSession(merged, { syncShared: false });
+    },
+    [updateActiveSession],
+  );
+
+  const updateSessionTeam = useCallback(
+    (sessionId: string, teamValue: string) => {
+      const current = sessionsRef.current.find((entry) => entry.id === sessionId);
+      if (!current) return;
+
+      const payload = teamValue ? teamSelectPayload(teamValue) : clearTeamPayload();
+      if (teamValue) {
+        const sibling = getSiblingSession(sessionsRef.current, current);
+        const siblingTeam = sibling?.team ?? sibling?.university;
+        if (siblingTeam?.trim() && siblingTeam === teamValue) return;
+      }
+
+      patchSessionById(sessionId, payload);
+    },
+    [patchSessionById],
+  );
+
+  const updateSessionEventTime = useCallback(
+    (sessionId: string, eventId: string, matchTime: number) => {
+      const current = sessionsRef.current.find((entry) => entry.id === sessionId);
+      if (!current) return;
+      const events = current.events.map((event) =>
+        event.id === eventId ? { ...event, matchTime } : event,
+      );
+      patchSessionById(sessionId, { events });
+    },
+    [patchSessionById],
+  );
+
   return {
     sessions,
     activeSession,
@@ -897,6 +957,9 @@ export function useMatchSessionState() {
     updateRecorderName,
     finishMatch,
     updateMatchTimer,
+    patchSessionById,
+    updateSessionTeam,
+    updateSessionEventTime,
   };
 }
 

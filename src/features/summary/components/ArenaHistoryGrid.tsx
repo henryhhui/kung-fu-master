@@ -1,5 +1,5 @@
 /**
- * Zone 3 arena grid — mirrors dashboard layout per court (red A→C, blue C→A).
+ * Zone 3 arena grid — same A→C layout on every court (not mirrored).
  */
 
 import { ARENA_CELLS, getArenaCellRenderOrder } from "@/features/game-rules/gameConstants";

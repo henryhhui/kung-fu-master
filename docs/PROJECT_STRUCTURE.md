@@ -1,64 +1,76 @@
 # Project structure
 
-TrackMaster uses a **feature-first** layout: domain logic lives under `src/features`, routes under `src/pages`, and shared UI under `src/components`.
+TrackMaster uses a **feature-first** layout: domain logic under `src/features`, routes under `src/pages`, shared UI under `src/components`.
 
 ```
-hku-robocon-trackmaster/
-├── public/                    # Static assets (logo, favicon)
+hku-robocon-2026-trackmaster/
+├── public/
+│   ├── hku-robocon-logo-01.png   # Header / login branding
+│   ├── hku-robocon-logo-02.png   # Favicon
+│   └── robots.txt
 ├── src/
-│   ├── main.tsx               # App entry + providers
-│   ├── App.tsx                # Routes
-│   ├── pages/                 # Route screens
-│   │   ├── DashboardPage.tsx  # Live match recorder (Zones 1–3)
-│   │   ├── SummaryPage.tsx    # History + timing analytics
-│   │   ├── ForestLayoutsPage.tsx
-│   │   ├── TeamLayoutsPage.tsx
+│   ├── main.tsx                  # React entry + providers
+│   ├── App.tsx                   # Lazy routes
+│   ├── index.css                 # Tailwind + glass UI tokens (btn-glass, glass-panel)
+│   ├── pages/
+│   │   ├── DashboardPage.tsx     # Live recorder (Zones 1–3) + embedded LoginPage gate
+│   │   ├── SummaryPage.tsx       # Analytics + match history
+│   │   ├── ForestLayoutsPage.tsx # Z2 layout catalog browser
+│   │   ├── TeamLayoutsPage.tsx   # Team forest planner
 │   │   └── landing/
-│   │       └── LoginPage.tsx  # First-visit recorder gate
+│   │       └── LoginPage.tsx     # Recorder access gate (not a separate route)
 │   ├── features/
-│   │   ├── match/             # Session types, IDs, storage helpers
-│   │   ├── match-session/     # useMatchSession hook + Supabase sync
-│   │   ├── match-timer/       # Prep/match clock state machine
-│   │   ├── match-analytics/   # KPIs, KFM detection, timing rows
-│   │   ├── game-rules/        # Constants, forest catalog, roster
-│   │   ├── dashboard/         # Scoreboard, timer panel components
-│   │   ├── summary/           # Summary tables, leaderboards, history widgets
-│   │   ├── team-roster/       # Robot name provider
-│   │   └── team-layouts/      # Layout CRUD hooks
+│   │   ├── match/                # Types, IDs, events, storage factories
+│   │   ├── match-session/        # useMatchSession + Supabase sync
+│   │   ├── match-timer/          # Prep / GO / 3-min clock
+│   │   ├── match-analytics/      # KPIs, timings, KFM detection
+│   │   ├── game-rules/           # Scoring, roster, forest catalog, zone1 gear
+│   │   ├── forest/               # Live + catalog forest map components
+│   │   ├── dashboard/            # Scoreboard, timer panel
+│   │   ├── summary/              # History widgets, leaderboards, tables
+│   │   ├── team-roster/          # Robot name overrides (cloud)
+│   │   └── team-layouts/         # Saved layouts per team
 │   ├── components/
-│   │   ├── layout/            # Header, panel shell
-│   │   ├── match/             # Event log
-│   │   └── ui/                # Button, badge, select primitives
-│   └── lib/                   # Supabase client, session storage, utils
+│   │   ├── layout/               # PageShell, PageHeader, Panel, CourtSideToggle
+│   │   ├── match/                # EventLog / EventLogPanel
+│   │   └── ui/                   # badge, select, textarea (shadcn-style)
+│   └── lib/                      # Supabase, session storage, time formatters
 ├── supabase/
-│   └── setup-complete.sql     # Database schema (run manually in Supabase)
+│   └── setup-complete.sql
 └── docs/
-    ├── ARCHITECTURE.md        # Data flow and module boundaries
-    └── PROJECT_STRUCTURE.md   # This file
+    ├── ARCHITECTURE.md
+    ├── PROJECT_STRUCTURE.md      # This file
+    ├── RULEBOOK.md               # Rulebook ↔ code mapping
+    └── UI_GUIDELINES.md
 ```
 
 ## Naming conventions
 
-| Concept | Name in code |
-|---------|----------------|
-| Match identifier (shared by both courts) | `matchId` — e.g. `KFQ-260617-01` |
-| Database row / session id | `id` — e.g. `KFQ-260617-01__red` |
+| Concept | Code |
+|---------|------|
+| Shared match id (both courts) | `matchId` — `KFQ-YYMMDD-NN` |
+| Database row id | `id` — `KFQ-260617-01__red` |
 | Court side | `CourtSide` — `"red"` \| `"blue"` |
+| Team display / summary filter | `team` — e.g. `"HKU - Virtus"` (`getSessionTeamName`) |
+| Institution code (metadata) | `university` — e.g. `"HKU"` (`getSessionInstitution`) |
 | Owned recorder row | `controlledSession` |
-| Court on screen | `activeSession` (may differ when viewing opponent) |
+| Court on screen | `activeSession` |
+| Zone 3 grid | `tttGrid` (9 cells, indices 0–8) |
 
-## Key files to read first
+## Key files
 
 1. `src/features/match/types.ts` — `MatchSession`, `TimeEvent`
-2. `src/features/match-session/useMatchSession.ts` — sync + mutations
+2. `src/features/match-session/useMatchSession.ts` — sync and mutations
 3. `src/pages/DashboardPage.tsx` — zone UI wiring
-4. `src/features/game-rules/gameConstants.ts` — scoring and arena rules
+4. `src/features/game-rules/gameConstants.ts` — scoring and arena layout
+5. `docs/RULEBOOK.md` — official rule alignment
 
 ## Summary widgets
 
 | Component | Purpose |
 |-----------|---------|
-| `ArenaHistoryGrid` | Zone 3 grid in match history (court-oriented) |
-| `SpearheadRackStrip` | Zone 1 spearhead strip in match history |
-| `SummaryLeaderboards` | Daily fastest/slowest + forest layout stats |
-| `MatchAnalyticsTable` | Per-session timing table |
+| `ArenaHistoryGrid` | Zone 3 grid in match history |
+| `SpearheadRackStrip` | Zone 1 spearhead rack in history |
+| `ForestMapGrid` | Read-only Zone 2 block map |
+| `SummaryLeaderboards` | Daily fastest/slowest timings |
+| `MatchAnalyticsTable` | Per-session KPI table |

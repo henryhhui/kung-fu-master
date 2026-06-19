@@ -34,9 +34,3 @@ export function saveRecorderProfile(name: string): RecorderProfile {
 export function isRecorderVerified(): boolean {
   return Boolean(getRecorderProfile()?.name);
 }
-
-export function clearRecorderProfile() {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem(RECORDER_STORAGE_KEY);
-  }
-}

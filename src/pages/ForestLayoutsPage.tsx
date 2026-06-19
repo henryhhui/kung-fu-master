@@ -4,11 +4,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { ChevronLeft, ChevronRight, Grid3x3, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Grid3x3, Search, Shuffle } from "lucide-react";
 import { PageShell, Panel } from "@/components/layout/Panel";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { ForestMapGrid, CourtSideToggle } from "@/features/summary/components/ForestMapGrid";
+import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
+import { ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
 import { ForestMapFrame } from "@/features/forest/components/ForestMapFrame";
+import { ForestMapWithR2Zones } from "@/features/forest/components/ForestMapWithR2Zones";
 import {
   FOREST_LAYOUT_CATALOG_SIZE,
   formatForestLayoutCounts,
@@ -16,12 +18,12 @@ import {
   formatForestLayoutLegend,
   getForestLayoutById,
   getForestLayoutCatalog,
-  getCustomLayouts,
   parseAnyForestLayoutId,
+  randomForestLayoutCatalogId,
   typesToForestBlocks,
-  verifyCatalogGeneration,
 } from "@/features/game-rules/forestLayoutCatalog";
 import type { CourtSide } from "@/features/match/types";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 
 const PAGE_SIZE = 48;
 
@@ -42,11 +44,9 @@ export default function ForestLayoutsPage() {
     const parsed = Number.parseInt(queryPage || "1", 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
   });
-  const [previewCourt, setPreviewCourt] = useState<CourtSide>("red");
+  const [previewCourt, setPreviewCourt] = useState<CourtSide>(DEFAULT_COURT);
 
   const catalog = useMemo(() => getForestLayoutCatalog(), []);
-  const catalogVerify = useMemo(() => verifyCatalogGeneration(), []);
-  const customCount = useMemo(() => getCustomLayouts().entries.length, []);
   const totalPages = Math.ceil(FOREST_LAYOUT_CATALOG_SIZE / PAGE_SIZE);
 
   const selectedEntry = useMemo(
@@ -84,6 +84,10 @@ export default function ForestLayoutsPage() {
     const clamped = Math.min(Math.max(1, nextPage), totalPages);
     setPage(clamped);
     setLocation(`/forest-layouts?page=${clamped}`);
+  };
+
+  const pickRandomLayout = () => {
+    goToId(randomForestLayoutCatalogId());
   };
 
   const previewBlocks = selectedEntry ? typesToForestBlocks(selectedEntry.blocks) : null;
@@ -131,6 +135,14 @@ export default function ForestLayoutsPage() {
               <button type="submit" className="btn-glass-primary w-full justify-center">
                 Show layout
               </button>
+              <button
+                type="button"
+                onClick={pickRandomLayout}
+                className="btn-glass w-full justify-center gap-1.5"
+              >
+                <Shuffle className="h-3 w-3" />
+                Random layout (Z2-00001–{formatForestLayoutId(FOREST_LAYOUT_CATALOG_SIZE)})
+              </button>
             </form>
 
             {selectedEntry && previewBlocks && (
@@ -146,7 +158,14 @@ export default function ForestLayoutsPage() {
                   <CourtSideToggle court={previewCourt} onChange={setPreviewCourt} />
                 </div>
                 <ForestMapFrame court={previewCourt} size="lg">
-                  <ForestMapGrid blocks={previewBlocks} court={previewCourt} size="lg" />
+                  <ForestMapWithR2Zones>
+                    <ForestMapGrid
+                      blocks={previewBlocks}
+                      court={previewCourt}
+                      size="lg"
+                      showSideLabels
+                    />
+                  </ForestMapWithR2Zones>
                 </ForestMapFrame>
                 <p className="text-[10px] font-mono text-muted-foreground leading-relaxed">
                   {formatForestLayoutLegend(selectedEntry.blocks)}

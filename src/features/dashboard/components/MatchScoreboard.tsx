@@ -136,6 +136,68 @@ function ScoreCard({
   );
 }
 
+function CourtRobotChips({
+  court,
+  robot1,
+  robot2,
+}: {
+  court: CourtSide;
+  robot1?: string;
+  robot2?: string;
+}) {
+  const isRed = court === "red";
+  return (
+    <div className="flex gap-1">
+      <div
+        className={cn(
+          "flex-1 text-center py-1 rounded-md border",
+          isRed ? "bg-red-400/15 border-red-400/25" : "bg-cyan-500/10 border-cyan-500/20",
+        )}
+      >
+        <div
+          className={cn(
+            "text-[7px] uppercase font-mono",
+            isRed ? "text-red-600/80" : "text-cyan-600/80",
+          )}
+        >
+          R1
+        </div>
+        <div
+          className={cn(
+            "text-[10px] font-bold truncate px-1",
+            isRed ? "text-red-700" : "text-cyan-700",
+          )}
+        >
+          {robot1 ?? "—"}
+        </div>
+      </div>
+      <div
+        className={cn(
+          "flex-1 text-center py-1 rounded-md border",
+          isRed ? "bg-amber-500/10 border-amber-500/20" : "bg-indigo-500/10 border-indigo-500/25",
+        )}
+      >
+        <div
+          className={cn(
+            "text-[7px] uppercase font-mono",
+            isRed ? "text-amber-600/70" : "text-indigo-600/70",
+          )}
+        >
+          R2
+        </div>
+        <div
+          className={cn(
+            "text-[10px] font-bold truncate px-1",
+            isRed ? "text-amber-700" : "text-indigo-800",
+          )}
+        >
+          {robot2 ?? "—"}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function MatchScoreboard({
   activeSession,
   controlledSession,
@@ -153,8 +215,9 @@ export function MatchScoreboard({
   const roster = useMemo(() => findTeam(controlledTeam), [controlledTeam, rosterRevision]);
   const hasControlledTeam = sessionHasTeam(controlledSession);
   const hostCourt = activeSession.matchTimer?.hostCourt ?? "red";
-
   const redHasTeam = sessionHasTeam(redSession);
+  const redTeamValue = redSession?.team ?? redSession?.university;
+  const blueTeamValue = blueSession?.team ?? blueSession?.university;
   const blueHasTeam = sessionHasTeam(blueSession);
   const kfmWinner = detectKungFuMasterWin(activeSession.tttGrid);
   const hostResolved = redHasTeam || blueHasTeam;
@@ -178,7 +241,7 @@ export function MatchScoreboard({
           isViewing={viewCourt === "red"}
           isControlled={controlledCourt === "red"}
           isHost={hostCourt === "red" && hostResolved}
-          teamValue={redSession?.team ?? redSession?.university}
+          teamValue={redTeamValue}
           score={redSession?.totalPoints ?? 0}
           kfmWinner={kfmWinner}
           onClick={onSwitchCourt ? () => onSwitchCourt("red") : undefined}
@@ -188,7 +251,7 @@ export function MatchScoreboard({
           isViewing={viewCourt === "blue"}
           isControlled={controlledCourt === "blue"}
           isHost={hostCourt === "blue" && hostResolved}
-          teamValue={blueSession?.team ?? blueSession?.university}
+          teamValue={blueTeamValue}
           score={blueSession?.totalPoints ?? 0}
           kfmWinner={kfmWinner}
           onClick={onSwitchCourt ? () => onSwitchCourt("blue") : undefined}
@@ -228,58 +291,11 @@ export function MatchScoreboard({
         </Select>
 
         {hasControlledTeam ? (
-          <div className="flex gap-1">
-            <div
-              className={cn(
-                "flex-1 text-center py-1 rounded-md border",
-                controlledCourt === "red"
-                  ? "bg-red-400/15 border-red-400/25"
-                  : "bg-sky-500/10 border-sky-500/20",
-              )}
-            >
-              <div
-                className={cn(
-                  "text-[7px] uppercase font-mono",
-                  controlledCourt === "red" ? "text-red-600/80" : "text-sky-600/70",
-                )}
-              >
-                R1
-              </div>
-              <div
-                className={cn(
-                  "text-[10px] font-bold truncate px-1",
-                  controlledCourt === "red" ? "text-red-700" : "text-sky-700",
-                )}
-              >
-                {roster?.robot1 ?? "—"}
-              </div>
-            </div>
-            <div
-              className={cn(
-                "flex-1 text-center py-1 rounded-md border",
-                controlledCourt === "red"
-                  ? "bg-amber-500/10 border-amber-500/20"
-                  : "bg-blue-400/15 border-blue-400/25",
-              )}
-            >
-              <div
-                className={cn(
-                  "text-[7px] uppercase font-mono",
-                  controlledCourt === "red" ? "text-amber-600/70" : "text-blue-700/70",
-                )}
-              >
-                R2
-              </div>
-              <div
-                className={cn(
-                  "text-[10px] font-bold truncate px-1",
-                  controlledCourt === "red" ? "text-amber-700" : "text-blue-800",
-                )}
-              >
-                {roster?.robot2 ?? "—"}
-              </div>
-            </div>
-          </div>
+          <CourtRobotChips
+            court={controlledCourt}
+            robot1={controlledSession.robot1 ?? roster?.robot1}
+            robot2={controlledSession.robot2 ?? roster?.robot2}
+          />
         ) : (
           <p className="text-[8px] text-amber-700 font-mono text-center py-1">
             Required before Zone 2 setup

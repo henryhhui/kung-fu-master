@@ -1,5 +1,12 @@
 /**
  * Structured match event tokens and human-readable log labels.
+ *
+ * Aligned with ABU Robocon 2026 Kung Fu Quest rulebook (see docs/RULEBOOK.md):
+ *   §6.1 weapon assembly (+10)   → Z1_WEAPON_ASSEMBLE_*
+ *   §6.2 KFS arena entry (+10)    → Z3_KFS_ARENA_ENTRY (forest collect is timing-only, 0 pts)
+ *   §6.3 TTT placement            → Z3_{RED|BLUE}_{cell} at 30/40/80 by row
+ *   §5.1 KFM absolute win         → KFM_WIN_* (0 pts — displayed as KFM)
+ *   §8 violations                 → VIOLATION, Z2_FAKE_TOUCH_* (0 pts — forced retry)
  */
 
 import type { CourtSide } from "@/features/match/types";
@@ -10,7 +17,8 @@ export const MatchEvents = {
   staffReturn: (index: number) => `Z1_STAFF_RETURN_S${index + 1}`,
   spearheadPickup: (index: number) => `Z1_SPEAR_PICKUP_SP${index + 1}`,
   spearheadReturn: (index: number) => `Z1_SPEAR_RETURN_SP${index + 1}`,
-  weaponAssemble: "Z1_WEAPON_ASSEMBLE",
+  weaponAssemble: (staffIndex: number, spearheadIndex: number) =>
+    `Z1_WEAPON_ASSEMBLE_S${staffIndex + 1}_SP${spearheadIndex + 1}`,
   r1Collected: (block: number) => `Z2_R1_COLLECTED_B${block + 1}`,
   r2Collected: (block: number) => `Z2_R2_COLLECTED_B${block + 1}`,
   fakeTouch: (block: number) => `Z2_FAKE_TOUCH_B${block + 1}`,
@@ -35,17 +43,21 @@ export function describeSpearheadPickup(index: number, picked: boolean) {
     : { type: MatchEvents.spearheadReturn(index), text: `Zone 1 · Spearhead SP${index + 1} returned to rack`, points: 0 };
 }
 
-export function describeWeaponAssembly(count: number) {
-  return { type: MatchEvents.weaponAssemble, text: `Zone 1 · Weapon assembled · #${count}`, points: 10 };
+export function describeWeaponAssembly(staffIndex: number, spearheadIndex: number, count: number) {
+  return {
+    type: MatchEvents.weaponAssemble(staffIndex, spearheadIndex),
+    text: `Zone 1 · Weapon assembled · S${staffIndex + 1}+SP${spearheadIndex + 1} · #${count}`,
+    points: 10,
+  };
 }
 
 export function describeForestCollect(blockIndex: number, scroll: "r1" | "r2" | "fake") {
   const block = blockIndex + 1;
   if (scroll === "r1") {
-    return { type: MatchEvents.r1Collected(blockIndex), text: `Zone 2 · R1 KFS collected at block ${block}`, points: 10 };
+    return { type: MatchEvents.r1Collected(blockIndex), text: `Zone 2 · R1 KFS collected at block ${block}`, points: 0 };
   }
   if (scroll === "r2") {
-    return { type: MatchEvents.r2Collected(blockIndex), text: `Zone 2 · R2 KFS collected at block ${block}`, points: 10 };
+    return { type: MatchEvents.r2Collected(blockIndex), text: `Zone 2 · R2 KFS collected at block ${block}`, points: 0 };
   }
   return {
     type: MatchEvents.fakeTouch(blockIndex),
@@ -143,7 +155,7 @@ export function formatEventLogLabel(type: string, description: string): string {
 
 /** Backward-compatible metric filters for legacy event type strings. */
 export function isWeaponAssemblyEvent(type: string) {
-  return type === "Z1_WEAPON_ASSEMBLE" || type === MatchEvents.weaponAssemble;
+  return type === "Z1_WEAPON_ASSEMBLE" || type.startsWith("Z1_WEAPON_ASSEMBLE_");
 }
 
 export function isR1CollectEvent(type: string) {
@@ -167,10 +179,6 @@ export function isOpponentArenaPokeEvent(type: string) {
   return /^Z3_(RED|BLUE)_POKE_(RED|BLUE)_/.test(type);
 }
 
-export function isOwnArenaPokeEvent(type: string) {
-  return type.startsWith("Z3_POKE_") && !isOpponentArenaPokeEvent(type);
-}
-
 export function isArenaKfsEntryEvent(type: string) {
   return type === MatchEvents.arenaKfsEntry;
 }
@@ -185,8 +193,4 @@ export function isPrepCompleteEvent(type: string) {
 
 export function isSpearheadPickupEvent(type: string) {
   return type.startsWith("Z1_SPEAR_PICKUP");
-}
-
-export function isStaffPickupEvent(type: string) {
-  return type.startsWith("Z1_STAFF_PICKUP");
 }

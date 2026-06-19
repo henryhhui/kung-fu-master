@@ -1,95 +1,102 @@
-# TrackMaster Architecture Notes
+# TrackMaster architecture
 
-This document explains how the main modules are organized and how data flows through the app.
+How modules connect and how match data flows through the app.
 
 ## 1) Runtime model
 
-- Single-page app (SPA) with route-level code splitting.
-- Main routes:
-  - `/` dashboard
-  - `/summary` session analytics
-  - `/forest-layouts` Zone 2 catalog
-  - `/team-layouts` team planner
+- React SPA with route-level code splitting (`React.lazy` in `App.tsx`).
+- **Routes:** `/` dashboard · `/summary` analytics · `/forest-layouts` · `/team-layouts`
+- **Recorder gate:** `LoginPage` renders inside `DashboardPage` when the device has no verified recorder name (not a separate route).
 
 ## 2) Data model
 
-Primary session type: `MatchSession` (`src/features/match/types.ts`).
+Primary type: `MatchSession` (`src/features/match/types.ts`).
 
-Important fields:
+| Field | Role |
+|-------|------|
+| `matchId` | Shared id for both courts (`KFQ-YYMMDD-NN`) |
+| `id` | Row key (`matchId__red` or `__blue`) |
+| `team` | Full team label (`HKU - Virtus`) — used for summary team filter |
+| `university` | Institution code (`HKU`) — metadata only |
+| `events` | Timestamped log entries |
+| `tttGrid` | Zone 3 occupancy (9 cells, synced) |
+| `forestBlocks` | Zone 2 setup + collection |
+| `staffStates`, `spearheadStates` | Zone 1 racks (**per court**) |
+| `matchTimer` | Prep, GO countdown, 3-min clock, host metadata |
 
-- `events`: time log entries
-- `tttGrid`: Zone 3 arena occupancy (synced between courts)
-- `forestBlocks`: Zone 2 setup and collection state
-- `staffStates`, `spearheadStates`: Zone 1 rack states (**per court**, not shared)
-- `matchTimer`: prep/match timer state and sync metadata
-- Rulebook milestones are logged as events (including Z3 KFS arena-entry +10) and reused by summary timing analytics
+Rulebook mapping: [`docs/RULEBOOK.md`](RULEBOOK.md).
 
-## 3) State + sync orchestration
+## 3) State and sync
 
-Main hook: `src/features/match-session/useMatchSession.ts`
+Central hook: `src/features/match-session/useMatchSession.ts`
 
-Responsibilities:
+- Create / join / load / delete sessions
+- `applyWritablePatch` — atomic zone updates + optional log lines
+- Supabase upsert + Realtime merge
+- Browser restore via `activeSessionStorage.ts`
 
-- create/join/load/delete sessions
-- apply updates for zones/timer/notes/events via `applyWritablePatch`
-- persist sessions to Supabase
-- subscribe to realtime updates and merge shared fields with sibling court
-- restore last session after refresh (`hydratePersistedSession` + remote row fetch)
+### Shared vs per-court (`storage.ts`)
 
-**Shared vs per-court sync** (`src/features/match/storage.ts`):
+| Shared (mirrored to sibling) | Per court |
+|------------------------------|-----------|
+| `tttGrid`, `matchFinished`, `matchTimer` | staff, spearheads, forest, events, points, notes |
 
-- **Shared** (mirrored to sibling row): `tttGrid`, `matchFinished`, `matchTimer`
-- **Per court**: staff, spearheads, forest blocks, events, points, notes
+### View vs control
 
-**View vs control (paired matches):**
+| Symbol | Meaning |
+|--------|---------|
+| `activeSession` | Court currently displayed |
+| `controlledSession` | Row this recorder owns (writes go here) |
+| `canControl` | `activeSession.id === controlledSession.id` |
+| Zone 1–3 input | Requires owned court view (`activeSession.court === controlledSession.court`) plus phase/timer rules |
 
-- `activeSession` — court currently on screen (can switch to view opponent read-only)
-- `controlledSession` — row this recorder owns; all writes go here
-- `canControl` — true only when view and owned row are the same
+### History and persistence gates
 
-Session restore ids in browser storage: `src/lib/activeSessionStorage.ts`
+| Helper | Rule |
+|--------|------|
+| `isTouchedSession` | History/analytics after 3-min clock started or match finished |
+| `appearsInMatchHistory` | Alias of `isTouchedSession` |
+| `shouldPersistSessionToCloud` | Join anchor row always saved; empty TBD sibling drafts stay local |
+| `isEngagedCourtSession` | Scoreboard shows court when team picked, clock started, or owned row |
 
-- `trackmaster_controlled_session_id` — owned court row (preferred on restore)
-- `trackmaster_active_session_id` — last viewed row
+DB mapper: `src/features/match-session/supabaseMapper.ts`
 
-Factory + shared-field helpers:
+## 4) Feature modules
 
-- `src/features/match/storage.ts`
-- `isTouchedSession` — match history / analytics only include sessions where the 3-minute clock started
-
-Mapper between DB rows and app model:
-
-- `src/features/match-session/supabaseMapper.ts`
-
-## 4) Feature boundaries
-
-- `features/match`: IDs, event tokens, session factory helpers
-- `features/match-timer`: timer state machine + synced timer hook
-- `features/match-analytics`: session metrics, timing rows, KFM detection
-- `features/team-roster`: team robot names provider and inline name editor
-- `features/team-layouts`: Zone 2 team layout CRUD + mapping
-- `features/game-rules`: constants/catalog/roster logic
+| Module | Responsibility |
+|--------|----------------|
+| `match` | IDs, event tokens, session factories |
+| `match-timer` | Clock state machine, paired host rules |
+| `match-analytics` | Metrics, timings, KFM detection |
+| `game-rules` | Scoring constants, roster, forest catalog, `zone1Gear` |
+| `forest` | Map frames, block labels, R2 zone banners |
+| `dashboard` | Scoreboard, timer panel |
+| `summary` | Tables, leaderboards, history grids |
+| `team-roster` | Cloud robot name overrides |
+| `team-layouts` | Per-team forest layout CRUD |
 
 ## 5) UI layers
 
-- `pages/*`: route-level screens and orchestration
-- `components/layout/*`: shared shell/panel/header
-- `features/*/components/*`: feature-specific render blocks
+- `pages/*` — route orchestration
+- `components/layout/*` — shell, header, `CourtSideToggle`
+- `features/*/components/*` — domain widgets
 
-## 6) Database tables used
+UI conventions: [`docs/UI_GUIDELINES.md`](UI_GUIDELINES.md).
+
+## 6) Database
+
+Tables in `supabase/setup-complete.sql`:
 
 - `match_sessions`
 - `team_forest_layouts`
 - `team_robot_names`
 - `team_layout_notes`
 
-Schema script: `supabase/setup-complete.sql`
+## 7) Conventions
 
-## 7) Current conventions
-
-- Use feature-first module grouping
-- Prefer domain helpers in `features/*` over page-local logic where reusable
-- Keep event descriptions human-readable and stable for analytics/history
-- Keep scoring and timing labels aligned with ABU Robocon 2026 terms for recorder consistency
-- Zone 3 arena render order uses `getArenaCellRenderOrder(court)` — red A→C, blue C→A
-- Violations log only during the live 3-minute match window (`isWithinMatchGameTime`)
+- Feature-first imports; pages stay thin
+- Event type strings are stable for analytics — do not rename without migration
+- Zone 3 render order: A→C, top row first (`getArenaCellRenderOrder`)
+- Forest collect = 0 pts; arena ramp entry = +10 (rulebook §6.2)
+- Violations log only during live match window (`isWithinMatchGameTime`)
+- Paired timer sync when **both** courts have a team (`isPairedMatch`)

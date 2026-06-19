@@ -1,9 +1,10 @@
 /**
  * Kung Fu Quest game constants — point values, arena layout, and team metadata.
  *
- * Point values follow ABU Robocon 2026 Kung Fu Quest zone scoring:
+ * Point values follow ABU Robocon 2026 Kung Fu Quest scoring (§6):
+ *   Weapon assembly = 10 pts; KFS carried into arena = 10 pts (ramp entry event)
  *   Zone 3 top row (A3/B3/C3) = 80 pts, middle = 40 pts, bottom = 30 pts
- *   Zone 3 arena-entry milestone is tracked as a separate +10 event in match logs.
+ *   Zone 2 forest collection is logged for timing only (0 pts until arena entry).
  */
 
 import type { CourtSide } from "@/features/match/types";
@@ -28,10 +29,14 @@ export const ARENA_CELLS: ArenaCell[] = [
   { label: "C1", row: 1, points: 30, index: 8 },
 ];
 
-/** Arena cell labels in display order (top row first). */
-export function getArenaCellRenderOrder(court: CourtSide): number[] {
-  const columns = court === "blue" ? [2, 1, 0] : [0, 1, 2];
-  return [0, 1, 2].flatMap((row) => columns.map((col) => row * 3 + col));
+/** Arena cell indices in display order (top row first, A→C left to right — not mirrored per court). */
+export function getArenaCellRenderOrder(_court: CourtSide = DEFAULT_COURT): number[] {
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8];
+}
+
+/** Staff rack slot order left→right — OUT is S1, IN is S4. */
+export function getStaffRackRenderOrder(court: CourtSide): number[] {
+  return court === "blue" ? [0, 1, 2, 3] : [3, 2, 1, 0];
 }
 
 /** Rulebook KFM lines: vertical columns and diagonals only. */
@@ -46,6 +51,29 @@ export const KUNG_FU_MASTER_LINES = [
 /** Official match duration in seconds (ABU Robocon 2026). */
 export const MATCH_DURATION_SECONDS = 180;
 
-/** Standard dashboard court colours (red / blue sides). */
+/** Zone 1 staff rack slots per court (S1–S4). */
+export const STAFF_RACK_SIZE = 4;
+
+/** Zone 1 spearhead rack positions on the physical rack (SP1–SP6). */
+export const SPEARHEAD_RACK_SIZE = 6;
+
+/** Max spearheads one team may hold at once (matches staff rack size). */
+export const MAX_SPEARHEADS_PER_TEAM = 4;
+
+/** Whether a spearhead slot can be picked (not returned). Staff does not gate pickup. */
+export function canPickupSpearheadAtSlot(
+  index: number,
+  spearheadStates: boolean[],
+  _weaponsAssembled: number,
+  opponentSpearheads: boolean[],
+): boolean {
+  if (spearheadStates[index]) return true;
+  if (opponentSpearheads[index]) return false;
+  const activeSpearheadCount = spearheadStates.filter(Boolean).length;
+  return activeSpearheadCount < MAX_SPEARHEADS_PER_TEAM;
+}
+
+/** Default court for new matches, login, and layout previews. */
+export const DEFAULT_COURT: CourtSide = "blue";
 export const COURT_RED_RGB = "rgb(223, 34, 34)";
 export const COURT_BLUE_RGB = "rgb(50, 0, 255)";

@@ -17,12 +17,15 @@ import {
 import { PageShell } from "@/components/layout/Panel";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { findTeam, teamsForDropdown } from "@/features/game-rules/teamRoster";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import {
   createEmptyForestBlocks,
   ForestMapEditor,
 } from "@/features/forest/components/ForestMapEditor";
-import { CourtSideToggle, ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
+import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
+import { ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
 import { ForestMapFrame } from "@/features/forest/components/ForestMapFrame";
+import { ForestMapWithR2Zones } from "@/features/forest/components/ForestMapWithR2Zones";
 import { KfsLegend } from "@/features/forest/components/KfsLegend";
 import { resolveForestLayoutId } from "@/features/game-rules/forestLayoutCatalog";
 import type { CourtSide, ForestBlock } from "@/features/match/types";
@@ -133,9 +136,9 @@ export default function TeamLayoutsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
-  const [previewCourt, setPreviewCourt] = useState<CourtSide>("red");
+  const [previewCourt, setPreviewCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [draftBlocks, setDraftBlocks] = useState<ForestBlock[]>(createEmptyForestBlocks());
-  const [draftCourt, setDraftCourt] = useState<CourtSide>("red");
+  const [draftCourt, setDraftCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [draftLabel, setDraftLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
@@ -164,7 +167,7 @@ export default function TeamLayoutsPage() {
     setSelectedTeam(teamValue);
     setEditingId(null);
     setDraftBlocks(createEmptyForestBlocks());
-    setDraftCourt("red");
+    setDraftCourt(DEFAULT_COURT);
     setDraftLabel(`Layout ${count + 1}`);
     setEditOpen(true);
   };
@@ -338,12 +341,14 @@ export default function TeamLayoutsPage() {
               <CourtSideToggle court={previewCourt} onChange={setPreviewCourt} />
               <TeamRobotFields teamValue={previewLayout.teamValue} centered />
               <ForestMapFrame court={previewCourt} size="lg">
-                <ForestMapGrid
-                  blocks={previewLayout.forestBlocks}
-                  court={previewCourt}
-                  size="xl"
-                  showSideLabels
-                />
+                <ForestMapWithR2Zones>
+                  <ForestMapGrid
+                    blocks={previewLayout.forestBlocks}
+                    court={previewCourt}
+                    size="xl"
+                    showSideLabels
+                  />
+                </ForestMapWithR2Zones>
               </ForestMapFrame>
               <KfsLegend court={previewCourt} blocks={previewLayout.forestBlocks} />
               {previewLayout.catalogLayoutId && (
