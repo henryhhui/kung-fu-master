@@ -743,7 +743,10 @@ function useMatchSessionState() {
       saveRecorderProfile(trimmed);
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
-      updateActiveSession({ ...current, recorder: trimmed });
+      const recorders = Array.from(
+        new Set([...(current.recorders ?? []), trimmed].filter(Boolean) as string[]),
+      );
+      updateActiveSession({ ...current, recorder: trimmed, recorders });
     },
     [updateActiveSession],
   );

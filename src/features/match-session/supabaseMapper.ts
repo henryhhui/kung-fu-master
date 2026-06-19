@@ -7,6 +7,15 @@ import { migrateSession } from "@/features/match/storage";
 import { parseMatchIdFromRowId } from "@/features/match/ids";
 import { createDefaultMatchTimerState } from "@/features/match-timer/matchTimerState";
 
+function parseRecorderField(value?: unknown): string[] {
+  if (Array.isArray(value)) return value.filter(Boolean).map(String);
+  if (!value || typeof value !== "string") return [];
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
   const rawCreatedAt = row.created_at ?? row.createdAt;
   const createdAt =
@@ -18,12 +27,13 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
 
   const sessionId = String(row.id);
   const matchId = String(row.match_id ?? row.matchId ?? parseMatchIdFromRowId(sessionId));
+  const recorderValue = row.recorder ?? row.recorder_name;
 
   return migrateSession({
     id: sessionId,
     matchId,
     matchLabel: (row.match_label ?? row.matchLabel) as string | undefined,
-    recorder: (row.recorder ?? row.recorder_name) as string | undefined,
+    recorder: typeof recorderValue === "string" ? recorderValue : undefined,
     court: (row.court ?? row.court_side ?? "red") as MatchSession["court"],
     mode: (row.mode ?? row.session_mode ?? "match") as MatchSession["mode"],
     team: (row.team_name ?? row.team) as string | undefined,
@@ -43,21 +53,18 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
     spearheadStates: (row.spearhead_states ?? Array(6).fill(false)) as boolean[],
     matchFinished: Boolean(row.is_finished ?? row.match_finished ?? false),
     matchTimer: (row.match_timer ?? row.matchTimer ?? createDefaultMatchTimerState("red")) as MatchSession["matchTimer"],
-    recorders: Array.isArray(row.recorders)
-      ? (row.recorders as MatchSession["recorders"])
-      : row.recorder
-        ? [String(row.recorder)]
-        : [],
+    recorders: parseRecorderField(row.recorders ?? recorderValue),
     createdAt,
   });
 }
 
 export function mapSessionToDbRow(session: MatchSession): Record<string, unknown> {
+  const recorder = formatRecorderField(session.recorders) ?? session.recorder ?? null;
   return {
     id: session.id,
     match_id: session.matchId,
     match_label: session.matchLabel ?? null,
-    recorder: session.recorder ?? null,
+    recorder,
     court: session.court,
     mode: session.mode,
     team_name: session.team ?? null,

@@ -455,13 +455,21 @@ export default function SummaryPage() {
   const filteredMatchGroups = useMemo(() => {
     const q = historySearch.trim().toUpperCase();
     if (!q) return matchGroups;
-    return matchGroups.filter(
-      (group) =>
+    return matchGroups.filter((group) => {
+      const recorderMatches = (session: MatchSession | undefined) =>
+        Boolean(
+          session &&
+          ((session.recorder?.toUpperCase().includes(q) ?? false) ||
+            session.recorders.some((name) => name.toUpperCase().includes(q))),
+        );
+
+      return (
         group.matchId.toUpperCase().includes(q) ||
         (group.label?.toUpperCase().includes(q) ?? false) ||
-        group.red?.recorder?.toUpperCase().includes(q) ||
-        group.blue?.recorder?.toUpperCase().includes(q),
-    );
+        recorderMatches(group.red) ||
+        recorderMatches(group.blue)
+      );
+    });
   }, [matchGroups, historySearch]);
 
   const globalStats = useMemo(() => {
