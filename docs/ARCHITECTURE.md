@@ -6,7 +6,7 @@ How modules connect and how match data flows through the app.
 
 - React SPA with route-level code splitting (`React.lazy` in `App.tsx`).
 - **Routes:** `/` dashboard · `/summary` analytics · `/forest-layouts` · `/team-layouts`
-- **Recorder gate:** `LoginPage` renders inside `DashboardPage` when the device has no verified recorder name (not a separate route).
+- **Recorder gate:** `LoginPage` renders inside `DashboardPage` when the device has no active session to restore (`sessionBootstrapComplete` + no `controlledSession`). Returning recorders skip the access-code step but must still **Start** or **Join** a match explicitly.
 
 ## 2) Data model
 
@@ -28,12 +28,13 @@ Rulebook mapping: [`docs/RULEBOOK.md`](RULEBOOK.md).
 
 ## 3) State and sync
 
-Central hook: `src/features/match-session/useMatchSession.ts`
+Central hook: `src/features/match-session/useMatchSession.ts` (consumed via `MatchSessionProvider` / `useMatchSession`).
 
 - Create / join / load / delete sessions
 - `applyWritablePatch` — atomic zone updates + optional log lines
-- Supabase upsert + Realtime merge
+- Supabase upsert + Realtime merge (`mergeOpponentSessionFromRemote` for sibling court spearheads)
 - Browser restore via `activeSessionStorage.ts`
+- Match IDs allocated from cloud sequence (`collectUsedMatchIds`) to avoid duplicate daily suffixes
 
 ### Shared vs per-court (`storage.ts`)
 
@@ -50,12 +51,13 @@ Central hook: `src/features/match-session/useMatchSession.ts`
 | `canControl` | `activeSession.id === controlledSession.id` |
 | Zone 1–3 input | Requires owned court view (`activeSession.court === controlledSession.court`) plus phase/timer rules |
 
+**Court view toggle** (`switchCourt`) is always allowed — spectators can view the opposite court. **Join** on the opposite court is blocked after the match phase begins (`getLateJoinBlockReason`).
+
 ### History and persistence gates
 
 | Helper | Rule |
 |--------|------|
 | `isTouchedSession` | History/analytics after 3-min clock started or match finished |
-| `appearsInMatchHistory` | Alias of `isTouchedSession` |
 | `shouldPersistSessionToCloud` | Join anchor row always saved; empty TBD sibling drafts stay local |
 | `isEngagedCourtSession` | Scoreboard shows court when team picked, clock started, or owned row |
 
@@ -65,11 +67,12 @@ DB mapper: `src/features/match-session/supabaseMapper.ts`
 
 | Module | Responsibility |
 |--------|----------------|
-| `match` | IDs, event tokens, session factories |
+| `match` | IDs, event tokens, session factories, join-lock helpers |
+| `match-session` | Sync and mutations |
 | `match-timer` | Clock state machine, paired host rules |
 | `match-analytics` | Metrics, timings, KFM detection |
-| `game-rules` | Scoring constants, roster, forest catalog, `zone1Gear` |
-| `forest` | Map frames, block labels, R2 zone banners |
+| `game-rules` | Scoring constants, roster, forest catalog, `zone1Gear`, `zone2Forest` |
+| `forest` | Map frames, block labels, read-only `ForestMapGrid`, R2 zone banners |
 | `dashboard` | Scoreboard, timer panel |
 | `summary` | Tables, leaderboards, history grids |
 | `team-roster` | Cloud robot name overrides |
@@ -78,8 +81,10 @@ DB mapper: `src/features/match-session/supabaseMapper.ts`
 ## 5) UI layers
 
 - `pages/*` — route orchestration
-- `components/layout/*` — shell, header, `CourtSideToggle`
+- `components/layout/*` — `PageShell`, `PageHeader`, `Panel`, `pageLayout` tokens
 - `features/*/components/*` — domain widgets
+
+Analytics pages share: `PageShell` → `PageHeader` → `<main className={ANALYTICS_PAGE_MAIN_CLASS}>`.
 
 UI conventions: [`docs/UI_GUIDELINES.md`](UI_GUIDELINES.md).
 
@@ -98,5 +103,6 @@ Tables in `supabase/setup-complete.sql`:
 - Event type strings are stable for analytics — do not rename without migration
 - Zone 3 render order: A→C, top row first (`getArenaCellRenderOrder`)
 - Forest collect = 0 pts; arena ramp entry = +10 (rulebook §6.2)
+- Forest return events (`Z2_*_RETURNED_B*`) are timing-only; blocked when inventory would exceed arena placements
 - Violations log only during live match window (`isWithinMatchGameTime`)
 - Paired timer sync when **both** courts have a team (`isPairedMatch`)

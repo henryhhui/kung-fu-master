@@ -77,3 +77,10 @@ export function canPickupSpearheadAtSlot(
 export const DEFAULT_COURT: CourtSide = "blue";
 export const COURT_RED_RGB = "rgb(223, 34, 34)";
 export const COURT_BLUE_RGB = "rgb(50, 0, 255)";
+
+/** Tailwind classes for court badges on planner and summary cards. */
+export function courtBadgeClass(court: CourtSide): string {
+  return court === "red"
+    ? "border-red-300/80 bg-red-500/10 text-red-700"
+    : "border-blue-300/80 bg-blue-500/10 text-blue-700";
+}

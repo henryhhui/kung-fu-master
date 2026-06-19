@@ -168,6 +168,17 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
   });
 }
 
+/**
+ * Merge the opponent court row from realtime — per-court gear (spearheads, staff, forest) is authoritative on their row.
+ */
+export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: MatchSession): MatchSession {
+  return migrateSession({
+    ...remote,
+    tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid),
+    matchFinished: remote.matchFinished || _local.matchFinished,
+  });
+}
+
 export function getSiblingSession(sessions: MatchSession[], session: MatchSession): MatchSession | undefined {
   return sessions.find((entry) => entry.matchId === session.matchId && entry.court !== session.court);
 }
@@ -199,12 +210,57 @@ export function isMatchClockActiveForMatch(
   return false;
 }
 
+/** Shown when a second recorder tries to claim the open court after match phase has begun. */
+export const MATCH_JOIN_CLOSED_MESSAGE =
+  "Match started or finished — opposite court is locked.";
+
+/** True once live match phase has begun or the 3-minute clock has run on this court row. */
+export function isMatchJoinClosed(session: MatchSession): boolean {
+  const row = migrateSession(session);
+  if (row.matchFinished) return true;
+  if (isMatchClockStarted(row.matchTimer, row.court)) return true;
+  if (!row.matchTimer.isPrepPhase) return true;
+  return false;
+}
+
+export function isMatchJoinClosedForMatch(
+  sessions: MatchSession[],
+  matchId: string,
+  extra?: { courtRow?: MatchSession; siblingRow?: MatchSession },
+): boolean {
+  const seen = new Set<string>();
+  const candidates = [
+    extra?.courtRow,
+    extra?.siblingRow,
+    getCourtSession(sessions, matchId, "red"),
+    getCourtSession(sessions, matchId, "blue"),
+  ];
+  for (const row of candidates) {
+    if (!row || seen.has(row.id)) continue;
+    seen.add(row.id);
+    if (isMatchJoinClosed(row)) return true;
+  }
+  return false;
+}
+
 /**
- * A session appears in history once the 3-minute match clock has started (or match finished).
- * TBD / prep-only drafts are excluded — same rule as Summary analytics.
+ * Block claiming or switching control to another court row once the match has left setup.
+ * Only the session id this device already controls may be reopened.
  */
-export function appearsInMatchHistory(session: MatchSession): boolean {
-  return isTouchedSession(session);
+export function getLateJoinBlockReason(
+  sessions: MatchSession[],
+  matchId: string,
+  courtRow: MatchSession | undefined,
+  siblingRow: MatchSession | undefined,
+  options: { targetSessionId: string; controlledSessionId?: string | null },
+): string | null {
+  if (!isMatchJoinClosedForMatch(sessions, matchId, { courtRow, siblingRow })) {
+    return null;
+  }
+  if (options.controlledSessionId && options.controlledSessionId === options.targetSessionId) {
+    return null;
+  }
+  return MATCH_JOIN_CLOSED_MESSAGE;
 }
 
 /**

@@ -14,16 +14,17 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { PageShell } from "@/components/layout/Panel";
+import { PageShell } from "@/components/layout/PageShell";
+import { ANALYTICS_PAGE_MAIN_CLASS } from "@/components/layout/pageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { findTeam, teamsForDropdown } from "@/features/game-rules/teamRoster";
-import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
+import { DEFAULT_COURT, courtBadgeClass } from "@/features/game-rules/gameConstants";
 import {
   createEmptyForestBlocks,
   ForestMapEditor,
 } from "@/features/forest/components/ForestMapEditor";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
-import { ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
+import { ForestMapGrid } from "@/features/forest/components/ForestMapGrid";
 import { ForestMapFrame } from "@/features/forest/components/ForestMapFrame";
 import { ForestMapWithR2Zones } from "@/features/forest/components/ForestMapWithR2Zones";
 import { KfsLegend } from "@/features/forest/components/KfsLegend";
@@ -35,11 +36,6 @@ import type { TeamForestLayout } from "@/features/team-layouts/types";
 import { Badge } from "@/components/ui/badge";
 import { NotesPanel } from "@/components/layout/NotesPanel";
 
-function courtBadgeClass(court: CourtSide) {
-  return court === "red"
-    ? "border-red-300/80 bg-red-500/10 text-red-700"
-    : "border-blue-300/80 bg-blue-500/10 text-blue-700";
-}
 
 interface LayoutCardProps {
   layout: TeamForestLayout;
@@ -216,7 +212,7 @@ export default function TeamLayoutsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Team Layout Planner"
+        title="Team Forest Planner"
         icon={<Users className="h-5 w-5 text-primary shrink-0" />}
         backHref="/summary"
         backLabel="Summary"
@@ -229,7 +225,7 @@ export default function TeamLayoutsPage() {
         }
       />
 
-      <main className="flex-1 p-3 sm:p-5 max-w-6xl mx-auto w-full space-y-4">
+      <main className={ANALYTICS_PAGE_MAIN_CLASS}>
         {error && (
           <div className="text-[10px] text-destructive border border-destructive/30 rounded-lg p-3 bg-destructive/5 backdrop-blur-sm">
             {error}

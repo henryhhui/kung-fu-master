@@ -59,9 +59,9 @@ function resolveKfsIds(
   kfsType: "r1" | "r2",
   eventPredicate: (type: string) => boolean,
 ): string[] {
-  const fromEvents = collectIdsFromEvents(session, eventPredicate);
-  if (fromEvents.length > 0) return fromEvents;
-  return collectIdsFromBlocks(session, kfsType);
+  const fromBlocks = collectIdsFromBlocks(session, kfsType);
+  if (fromBlocks.length > 0) return fromBlocks;
+  return collectIdsFromEvents(session, eventPredicate);
 }
 
 function formatCountAndIds(count: number, ids: string[]): { count: number; label: string } {

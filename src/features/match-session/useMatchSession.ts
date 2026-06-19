@@ -16,16 +16,18 @@ import {
   createSession,
   getSiblingSession,
   getCourtSession,
+  getLateJoinBlockReason,
   isMatchClockActiveForMatch,
   isPairedMatch,
   mergeSharedFields,
   mergeSessionFromRemote,
+  mergeOpponentSessionFromRemote,
   migrateSession,
   pickSharedFields,
   shouldPersistSessionToCloud,
   sumEventPoints,
 } from "@/features/match/storage";
-import { buildRecorderRowId, oppositeCourt } from "@/features/match/ids";
+import { buildRecorderRowId, oppositeCourt, parseMatchIdFromRowId, generateMatchId } from "@/features/match/ids";
 import { mapDbRowToSession, mapSessionToDbRow } from "@/features/match-session/supabaseMapper";
 import { isSupabaseEnabled, SUPABASE_TABLE } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabaseClient";
@@ -68,7 +70,7 @@ function resolveWritableSession(
   return active;
 }
 
-export function useMatchSessionState() {
+function useMatchSessionState() {
   const [sessions, setSessions] = useState<MatchSession[]>([]);
   const [activeSession, setActiveSession] = useState<MatchSession | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(isSupabaseEnabled() ? "connecting" : "offline");
@@ -79,8 +81,8 @@ export function useMatchSessionState() {
   const activeSessionRef = useRef<MatchSession | null>(null);
   const sessionsRef = useRef<MatchSession[]>([]);
   const syncStatusRef = useRef<SyncStatus>(syncStatus);
-  const resumeAttemptedRef = useRef(false);
   const hydrateInFlightRef = useRef(false);
+  const [sessionBootstrapComplete, setSessionBootstrapComplete] = useState(false);
   const [controlledSessionId, setControlledSessionId] = useState<string | null>(() =>
     getPersistedControlledSessionId(),
   );
@@ -88,6 +90,22 @@ export function useMatchSessionState() {
   const claimControlledSession = useCallback((session: MatchSession) => {
     persistControlledSessionId(session.id);
     setControlledSessionId(session.id);
+  }, []);
+
+  const collectUsedMatchIds = useCallback(async (): Promise<Set<string>> => {
+    const used = new Set(sessionsRef.current.map((session) => session.matchId));
+    if (!isSupabaseEnabled()) return used;
+
+    const { data, error } = await supabase.from(SUPABASE_TABLE).select("id");
+    if (error) {
+      console.warn("Match id listing failed:", error.message);
+      return used;
+    }
+    for (const row of data ?? []) {
+      const id = row.id;
+      if (typeof id === "string") used.add(parseMatchIdFromRowId(id));
+    }
+    return used;
   }, []);
 
   useEffect(() => {
@@ -201,8 +219,11 @@ export function useMatchSessionState() {
           const incoming = mapDbRowToSession(row);
           setSessions((previous) => {
             const existing = previous.find((entry) => entry.id === incoming.id);
+            const controlledId = getPersistedControlledSessionId();
             const mergedIncoming = existing
-              ? mergeSessionFromRemote(existing, incoming)
+              ? incoming.id === controlledId
+                ? mergeSessionFromRemote(existing, incoming)
+                : mergeOpponentSessionFromRemote(existing, incoming)
               : incoming;
             const next = upsertSessionsList(previous, mergedIncoming);
             setSyncStatus("live");
@@ -302,10 +323,11 @@ export function useMatchSessionState() {
         return { ok: false as const, reason: "Cloud database not configured." };
       }
 
+      const usedMatchIds = await collectUsedMatchIds();
       const session = createSession({
         court,
         recorder,
-        matchId,
+        matchId: matchId ?? generateMatchId(usedMatchIds),
         existingSessions: sessionsRef.current,
       });
 
@@ -320,7 +342,7 @@ export function useMatchSessionState() {
       claimControlledSession(session);
       return { ok: true as const, session };
     },
-    [persistSessionRemote, claimControlledSession],
+    [persistSessionRemote, claimControlledSession, collectUsedMatchIds],
   );
   const hydratePersistedSession = useCallback(async () => {
     if (activeSessionRef.current || hydrateInFlightRef.current) return;
@@ -384,33 +406,30 @@ export function useMatchSessionState() {
         hydrateInFlightRef.current = false;
       }
     }
-
-    if (resumeAttemptedRef.current) return;
-
-    resumeAttemptedRef.current = true;
-
-    const recorder = getRecorderProfile()?.name;
-    if (!recorder) return;
-
-    const mine = sessionsRef.current
-      .filter((session) => session.recorder === recorder)
-      .sort((a, b) => b.createdAt - a.createdAt);
-    if (mine.length > 0) {
-      activeSessionRef.current = mine[0];
-      setActiveSession(mine[0]);
-      if (!getPersistedControlledSessionId()) {
-        claimControlledSession(mine[0]);
-      }
-      return;
-    }
-
-    await createMatch(DEFAULT_COURT, recorder);
-  }, [claimControlledSession, createMatch]);
+  }, [claimControlledSession]);
 
   useEffect(() => {
     if (activeSession) return;
-    void hydratePersistedSession();
-  }, [activeSession, syncStatus, sessions, hydratePersistedSession]);
+
+    if (!isRecorderVerified() || !isSupabaseEnabled()) {
+      setSessionBootstrapComplete(true);
+      return;
+    }
+    if (syncStatus === "connecting") {
+      setSessionBootstrapComplete(false);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      await hydratePersistedSession();
+      if (!cancelled) setSessionBootstrapComplete(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSession, syncStatus, hydratePersistedSession]);
 
   /** Join an existing match on red or blue court (creates court row if host already started). */
   const joinMatch = useCallback(
@@ -420,16 +439,10 @@ export function useMatchSessionState() {
       }
 
       const sessionId = buildRecorderRowId(matchId, court);
+      const siblingCourt = oppositeCourt(court);
+      const siblingId = buildRecorderRowId(matchId, siblingCourt);
       const existingLocal = sessionsRef.current.find((session) => session.id === sessionId);
-
-      if (existingLocal) {
-        const session = migrateSession(existingLocal);
-        activeSessionRef.current = session;
-        setActiveSession(session);
-        persistActiveSessionId(session.id);
-        claimControlledSession(session);
-        return { ok: true as const, session };
-      }
+      const localSibling = sessionsRef.current.find((session) => session.id === siblingId);
 
       const { data: remoteRow, error } = await supabase
         .from(SUPABASE_TABLE)
@@ -440,6 +453,42 @@ export function useMatchSessionState() {
       if (error) {
         console.error("Join match fetch failed:", error.message);
         return { ok: false as const, reason: error.message };
+      }
+
+      const { data: siblingRow } = await supabase
+        .from(SUPABASE_TABLE)
+        .select("*")
+        .eq("id", siblingId)
+        .maybeSingle();
+
+      const courtRowHint = remoteRow
+        ? mapDbRowToSession(remoteRow as Record<string, unknown>)
+        : existingLocal;
+      const siblingHint = siblingRow
+        ? mapDbRowToSession(siblingRow as Record<string, unknown>)
+        : localSibling;
+
+      const blockReason = getLateJoinBlockReason(
+        sessionsRef.current,
+        matchId,
+        courtRowHint,
+        siblingHint,
+        {
+          targetSessionId: sessionId,
+          controlledSessionId: getPersistedControlledSessionId(),
+        },
+      );
+      if (blockReason) {
+        return { ok: false as const, reason: blockReason };
+      }
+
+      if (existingLocal) {
+        const session = migrateSession(existingLocal);
+        activeSessionRef.current = session;
+        setActiveSession(session);
+        persistActiveSessionId(session.id);
+        claimControlledSession(session);
+        return { ok: true as const, session };
       }
 
       if (remoteRow) {
@@ -460,16 +509,7 @@ export function useMatchSessionState() {
         return { ok: true as const, session };
       }
 
-      const siblingId = buildRecorderRowId(matchId, oppositeCourt(court));
-      const { data: siblingRow } = await supabase
-        .from(SUPABASE_TABLE)
-        .select("*")
-        .eq("id", siblingId)
-        .maybeSingle();
-
-      const sharedTemplate = siblingRow
-        ? pickSharedFields(mapDbRowToSession(siblingRow as Record<string, unknown>))
-        : undefined;
+      const sharedTemplate = siblingHint ? pickSharedFields(siblingHint) : undefined;
 
       const session = migrateSession(
         createSession({
@@ -522,7 +562,7 @@ export function useMatchSessionState() {
       activeSessionRef.current = null;
       setActiveSession(null);
       persistActiveSessionId(null);
-      resumeAttemptedRef.current = false;
+      setSessionBootstrapComplete(true);
     }
     if (getPersistedControlledSessionId() === id) {
       persistControlledSessionId(null);
@@ -700,7 +740,7 @@ export function useMatchSessionState() {
   );
 
   const finishMatch = useCallback(() => {
-    const current = activeSessionRef.current;
+    const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
     if (!current || current.matchFinished) return;
     updateActiveSession(
       {
@@ -942,6 +982,7 @@ export function useMatchSessionState() {
     syncStatus,
     syncHint,
     isCloudEnabled: isSupabaseEnabled(),
+    sessionBootstrapComplete,
     createMatch,
     joinMatch,
     switchCourt,

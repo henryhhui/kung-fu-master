@@ -7,8 +7,10 @@ Web app for **HKU Robocon 2026** live match recording, timing, and post-match an
 - **Live dashboard** — Zone 1 (Martial Club), Zone 2 (Meihua Forest), Zone 3 (Tic-Tac-Toe Arena)
 - **Paired courts** — Red and blue recorders sync arena grid and match timer on the same `matchId`
 - **Per-court gear** — Staff/spearhead racks per recorder; shared physical spearhead rack shows opponent picks grayed out
+- **Zone 2 collect/return** — Click collected blocks to return KFS when inventory rules allow
 - **Zone 3 opponent poke** — Cross-court KFS removal with paired event logging
 - **Match timer** — Prep phase, optional 5s GO countdown, 3-minute clock, solo vs paired host rules
+- **Join lock** — Opposite court cannot join after match start; court view toggle still works for spectating
 - **Rulebook scoring** — Weapon +10, KFS ramp entry +10, TTT 30/40/80; forest collection timing-only
 - **Summary** — Fleet KPIs, timing table (milestone averages + gear counts), leaderboards, match history with zone snapshots
 - **Team planner** — Cloud forest layouts, robot names, notes
@@ -20,8 +22,8 @@ Web app for **HKU Robocon 2026** live match recording, timing, and post-match an
 |------|------|
 | `/` | Live dashboard (+ recorder login gate on first visit) |
 | `/summary` | Match summary and history |
-| `/forest-layouts` | Zone 2 layout catalog |
-| `/team-layouts` | Team layout planner |
+| `/forest-layouts` | Zone 2 — Meihua Forest catalog |
+| `/team-layouts` | Team forest planner |
 
 ## Tech stack
 
@@ -55,9 +57,9 @@ Deploy `dist/` to any static host with the same `VITE_SUPABASE_*` variables (Vit
 | Doc | Contents |
 |-----|----------|
 | [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) | Folders and naming |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Data model and sync |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Data model, sync, and session rules |
 | [`docs/RULEBOOK.md`](docs/RULEBOOK.md) | ABU 2026 rule ↔ implementation map |
-| [`docs/UI_GUIDELINES.md`](docs/UI_GUIDELINES.md) | Shared UI patterns |
+| [`docs/UI_GUIDELINES.md`](docs/UI_GUIDELINES.md) | Shared UI patterns across pages |
 
 ## License
 

@@ -87,10 +87,6 @@ export function DashboardHeader({
     setJoinInput("");
   };
 
-  const selectJoinCourt = (side: CourtSide) => {
-    setJoinCourt(side);
-  };
-
   return (
     <header className="glass-header relative">
       <div className="px-2 sm:px-3 py-2 flex items-center gap-2 min-w-0">
@@ -207,7 +203,7 @@ export function DashboardHeader({
                 <button
                   key={side}
                   type="button"
-                  onClick={() => selectJoinCourt(side)}
+                  onClick={() => setJoinCourt(side)}
                   style={{
                     backgroundColor:
                       joinCourt === side
@@ -266,9 +262,12 @@ export function DashboardHeader({
       </div>
 
       {joinError && (
-        <span className="absolute top-full left-2 right-2 text-[9px] text-red-500 bg-card px-1 z-10">
+        <div
+          role="alert"
+          className="mx-2 sm:mx-3 mb-2 text-[10px] sm:text-[11px] text-destructive bg-destructive/5 border border-destructive/25 rounded-lg px-3 py-2 leading-snug"
+        >
           {joinError}
-        </span>
+        </div>
       )}
     </header>
   );

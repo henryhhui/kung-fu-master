@@ -106,6 +106,7 @@ export function buildForestLayoutLabel(session: MatchSession): string {
 export function computeMatchSessionMetrics(session: MatchSession): MatchSessionMetrics {
   const events = chronologicalEvents(session);
   const weaponAssemblyEvents = events.filter((event) => isWeaponAssemblyEvent(event.type));
+  const blocks = session.forestBlocks ?? [];
 
   return {
     firstSpearheadPickupTime: firstEventTime(events, isSpearheadPickupEvent),
@@ -137,8 +138,8 @@ export function computeMatchSessionMetrics(session: MatchSession): MatchSessionM
     firstScrollPlacedInArenaTime: firstEventTime(events, isArenaPlaceEvent),
     kungFuMasterTime: firstEventTime(events, isKfmWinEvent),
     prepCompleteTime: firstEventTime(events, isPrepCompleteEvent),
-    r1ScrollsCollected: events.filter((event) => isR1CollectEvent(event.type)).length,
-    r2ScrollsCollected: events.filter((event) => isR2CollectEvent(event.type)).length,
+    r1ScrollsCollected: blocks.filter((block) => block.kfsType === "r1" && block.collected).length,
+    r2ScrollsCollected: blocks.filter((block) => block.kfsType === "r2" && block.collected).length,
     kfsArenaEntryCount: events.filter((event) => isArenaKfsEntryEvent(event.type)).length,
     fakeScrollTouches: events.filter((event) => event.type.includes("FAKE")).length,
     arenaPlacementsBlue: events.filter((event) => event.type.startsWith("Z3_BLUE_")).length,

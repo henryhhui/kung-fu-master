@@ -21,6 +21,7 @@ import {
   describeOpponentArenaPoke,
   describeVictimArenaPoke,
   describeForestCollect,
+  describeForestReturn,
   describeKfmWin,
   describePrepComplete,
   describeViolation,
@@ -41,14 +42,16 @@ import {
   getForestBlockRenderOrder,
   getForestSideLabels,
 } from "@/features/game-rules/meihuaForest";
+import { canReturnForestBlock } from "@/features/game-rules/zone2Forest";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { EventLogPanel } from "@/components/match/EventLog";
 import { Panel } from "@/components/layout/Panel";
 import { NotesPanel } from "@/components/layout/NotesPanel";
 import { Badge } from "@/components/ui/badge";
-import { normalizeMatchIdInput } from "@/features/match/ids";
+import { buildRecorderRowId, normalizeMatchIdInput } from "@/features/match/ids";
 import {
   getCourtSession,
+  getLateJoinBlockReason,
   isEngagedCourtSession,
   isTouchedSession,
   isMatchClockActiveForMatch,
@@ -57,7 +60,7 @@ import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
 import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
-import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState, resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
 
 function getMatchElapsedSeconds(timer = resetMatchTimerState(DEFAULT_COURT)): number {
   if (timer.isPrepPhase) return 0;
@@ -94,6 +97,7 @@ export default function DashboardPage() {
     syncStatus,
     syncHint,
     isCloudEnabled,
+    sessionBootstrapComplete,
   } = useMatchSession();
   const [, setLocation] = useLocation();
   const [location] = useLocation();
@@ -106,8 +110,20 @@ export default function DashboardPage() {
   const { revision: rosterRevision } = useTeamRobotNames();
   const prevPathRef = useRef<string | null>(null);
 
-  const matchTimerState = activeSession?.matchTimer;
-  const scoringTimer = controlledSession?.matchTimer ?? matchTimerState;
+  const timerSessionBase = controlledSession ?? activeSession;
+
+  const matchTimerState = useMemo(() => {
+    if (!timerSessionBase) return undefined;
+    const red = getCourtSession(sessions, timerSessionBase.matchId, "red");
+    const blue = getCourtSession(sessions, timerSessionBase.matchId, "blue");
+    return resolveMatchTimerHost(red, blue, timerSessionBase.matchTimer);
+  }, [timerSessionBase, sessions]);
+
+  const timerDisplaySession = useMemo(() => {
+    if (!timerSessionBase || !matchTimerState) return timerSessionBase;
+    return { ...timerSessionBase, matchTimer: matchTimerState };
+  }, [timerSessionBase, matchTimerState]);
+
   const isPrepPhase = matchTimerState?.isPrepPhase ?? true;
   const court = viewCourt ?? activeSession?.court ?? DEFAULT_COURT;
 
@@ -143,18 +159,18 @@ export default function DashboardPage() {
 
   const logEvent = useCallback(
     (type: string, description: string, points: number) => {
-      const timer = activeSession?.matchTimer;
+      const timer = matchTimerState;
       const elapsed = timer ? getMatchElapsedSeconds(timer) : 0;
       addEvent({ matchTime: isPrepPhase ? 0 : elapsed, type, description, points });
     },
-    [addEvent, activeSession?.matchTimer, isPrepPhase],
+    [addEvent, matchTimerState, isPrepPhase],
   );
 
   const currentMatchTime = useCallback(() => {
-    const timer = activeSession?.matchTimer;
+    const timer = matchTimerState;
     const elapsed = timer ? getMatchElapsedSeconds(timer) : 0;
     return isPrepPhase ? 0 : elapsed;
-  }, [activeSession?.matchTimer, isPrepPhase]);
+  }, [matchTimerState, isPrepPhase]);
 
   const handleClearCurrentSessionData = () => {
     if (!window.confirm("Are you sure you want to clear all scoring grids, logs, and reset the timer for this session?")) {
@@ -181,7 +197,9 @@ export default function DashboardPage() {
   const hasMyTeam = sessionHasTeam(controlledSession ?? undefined);
   const controlCourt = controlledCourt ?? court;
   const onControlledCourtView = Boolean(canControl && court === controlCourt);
-  const liveMatchScoring = isLiveMatchScoringOpen(scoringTimer, controlCourt);
+  const liveMatchScoring = matchTimerState
+    ? isLiveMatchScoringOpen(matchTimerState, controlCourt)
+    : false;
   // Scoring gates: team selected, past prep, 3-min clock running, on owned court view, match not finished.
   const canLogEvents =
     !isPrepPhase && canControl && hasMyTeam && !matchFinished && liveMatchScoring;
@@ -198,26 +216,23 @@ export default function DashboardPage() {
     !matchFinished &&
     liveMatchScoring;
   const zone1Editable = canScoreZones;
-  const opponentSession = court === "red" ? blueSession : redSession;
-  const staffStates = (zone1Editable ? controlledSession : activeSession)?.staffStates ?? Array(4).fill(false);
-  const spearheadStates =
-    (zone1Editable ? controlledSession : activeSession)?.spearheadStates ??
-    Array(SPEARHEAD_RACK_SIZE).fill(false);
-  const opponentSpearheads =
-    opponentSession?.spearheadStates ?? Array(SPEARHEAD_RACK_SIZE).fill(false);
+  const opponentCourtSession = court === "red" ? blueSessionRaw : redSessionRaw;
+  const staffStates = controlledSession?.staffStates ?? Array(4).fill(false);
+  const spearheadStates = controlledSession?.spearheadStates ?? Array(SPEARHEAD_RACK_SIZE).fill(false);
+  const opponentSpearheads = opponentCourtSession?.spearheadStates ?? Array(SPEARHEAD_RACK_SIZE).fill(false);
 
-  const forestBlocks =
-    activeSession?.forestBlocks ??
-    Array.from({ length: 12 }, (_, index) => ({
-      kfsType: null as ScrollType,
-      collected: false,
-      height: getForestBlockHeight(index + 1),
-    }));
+  const defaultForestBlocks = Array.from({ length: 12 }, (_, index) => ({
+    kfsType: null as ScrollType,
+    collected: false,
+    height: getForestBlockHeight(index + 1),
+  }));
+  const forestBlocks = activeSession?.forestBlocks ?? defaultForestBlocks;
+  const scoringForestBlocks = controlledSession?.forestBlocks ?? forestBlocks;
 
   const arenaGrid = activeSession?.tttGrid ?? (Array(9).fill(null) as ArenaTeam[]);
   const kfmWinner = detectKungFuMasterWin(arenaGrid);
-  const r1ArenaPlacedCount = arenaGrid.filter((team, index) => team === court && ARENA_CELLS[index].row === 1).length;
-  const r2ArenaPlacedCount = arenaGrid.filter((team, index) => team === court && ARENA_CELLS[index].row !== 1).length;
+  const r1ArenaPlacedCount = arenaGrid.filter((team, index) => team === controlCourt && ARENA_CELLS[index].row === 1).length;
+  const r2ArenaPlacedCount = arenaGrid.filter((team, index) => team === controlCourt && ARENA_CELLS[index].row !== 1).length;
 
   const scoringSession = controlledSession ?? activeSession;
   const weaponsAssembled =
@@ -238,7 +253,9 @@ export default function DashboardPage() {
   const fakeScrollCount = forestBlocks.filter((block) => block.kfsType === "fake").length;
   const r1CollectedCount = forestBlocks.filter((block) => block.kfsType === "r1" && block.collected).length;
   const r2CollectedCount = forestBlocks.filter((block) => block.kfsType === "r2" && block.collected).length;
-  const totalCollectedKfs = r1CollectedCount + r2CollectedCount;
+  const scoringR1Collected = scoringForestBlocks.filter((block) => block.kfsType === "r1" && block.collected).length;
+  const scoringR2Collected = scoringForestBlocks.filter((block) => block.kfsType === "r2" && block.collected).length;
+  const totalCollectedKfs = scoringR1Collected + scoringR2Collected;
   const kfsArenaEntryCount =
     scoringSession?.events.filter((event) => isArenaKfsEntryEvent(event.type)).length ?? 0;
   const opponentPokeCount =
@@ -301,20 +318,47 @@ export default function DashboardPage() {
     if (!onControlledCourtView) return;
     if (isPrepPhase) {
       if (!hasMyTeam) return;
+      const prepBlocks = controlledSession?.forestBlocks ?? forestBlocks;
+      const prepR1 = prepBlocks.filter((block) => block.kfsType === "r1").length;
+      const prepR2 = prepBlocks.filter((block) => block.kfsType === "r2").length;
+      const prepFake = prepBlocks.filter((block) => block.kfsType === "fake").length;
       const nextScroll = cycleForestScrollType(
-        forestBlocks[blockIndex].kfsType,
+        prepBlocks[blockIndex].kfsType,
         blockIndex,
-        r1ScrollCount,
-        r2ScrollCount,
-        fakeScrollCount,
+        prepR1,
+        prepR2,
+        prepFake,
       );
       updateForestBlock(blockIndex, { kfsType: nextScroll, collected: false });
     } else {
-      if (!canLogEvents) return;
-      const block = forestBlocks[blockIndex];
-      if (!block.kfsType || block.collected || !hasAssembledWeapon) return;
+      if (!canLogEventsOnCourt) return;
+      const block = scoringForestBlocks[blockIndex];
+      if (!block.kfsType) return;
 
-      const blocks = [...forestBlocks];
+      if (block.collected) {
+        if (
+          !canReturnForestBlock(
+            blockIndex,
+            scoringForestBlocks,
+            r1ArenaPlacedCount,
+            r2ArenaPlacedCount,
+            kfsArenaEntryCount,
+          )
+        ) {
+          return;
+        }
+        const blocks = [...scoringForestBlocks];
+        blocks[blockIndex] = { ...block, collected: false };
+        const event = describeForestReturn(blockIndex, block.kfsType);
+        applyWritablePatch(
+          { forestBlocks: blocks },
+          [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+        );
+        return;
+      }
+
+      if (!hasAssembledWeapon) return;
+      const blocks = [...scoringForestBlocks];
       blocks[blockIndex] = { ...block, collected: true };
       const event = describeForestCollect(blockIndex, block.kfsType);
       applyWritablePatch(
@@ -333,22 +377,21 @@ export default function DashboardPage() {
 
     if (currentOccupant === null) {
       const isR1Row = cell.row === 1;
-      if (isR1Row && r1ArenaPlacedCount >= r1CollectedCount) return;
-      if (!isR1Row && r2ArenaPlacedCount >= r2CollectedCount) return;
+      if (isR1Row && r1ArenaPlacedCount >= scoringR1Collected) return;
+      if (!isR1Row && r2ArenaPlacedCount >= scoringR2Collected) return;
 
       const newGrid = [...arenaGrid] as ArenaTeam[];
-      newGrid[cellIndex] = court || DEFAULT_COURT;
-      const placeEvent = describeArenaPlace(court || DEFAULT_COURT, cell.label, cell.points);
+      newGrid[cellIndex] = controlCourt;
+      const placeEvent = describeArenaPlace(controlCourt, cell.label, cell.points);
 
       const winner = detectKungFuMasterWin(newGrid);
       if (winner) {
         const kfmEvent = describeKfmWin(winner);
-        const timer = activeSession?.matchTimer;
         applyWritablePatch(
           {
             tttGrid: newGrid,
             matchFinished: true,
-            matchTimer: timer ? endMatchClock(timer) : undefined,
+            matchTimer: matchTimerState ? endMatchClock(matchTimerState) : undefined,
           },
           [
             { matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points },
@@ -361,7 +404,7 @@ export default function DashboardPage() {
           [{ matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points }],
         );
       }
-    } else if (currentOccupant === court) {
+    } else if (currentOccupant === controlCourt) {
       const newGrid = [...arenaGrid] as ArenaTeam[];
       newGrid[cellIndex] = null;
       const pokeEvent = describeArenaPoke(cell.label, cell.points);
@@ -369,20 +412,20 @@ export default function DashboardPage() {
         { tttGrid: newGrid },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
       );
-    } else if (currentOccupant !== null && currentOccupant !== court) {
+    } else if (currentOccupant !== null && currentOccupant !== controlCourt) {
       if (!canOpponentPoke) return;
 
       const staffIndex = staffStates.findIndex(Boolean);
       if (staffIndex < 0) return;
 
       const victimCourt = currentOccupant;
-      const victimSession = victimCourt === "red" ? redSession : blueSession;
+      const victimSession = victimCourt === "red" ? redSessionRaw : blueSessionRaw;
       const newGrid = [...arenaGrid] as ArenaTeam[];
       newGrid[cellIndex] = null;
       const newStaff = [...staffStates];
       newStaff[staffIndex] = false;
-      const pokeEvent = describeOpponentArenaPoke(court, victimCourt, cell.label, cell.points);
-      const victimEvent = describeVictimArenaPoke(court, victimCourt, cell.label, cell.points);
+      const pokeEvent = describeOpponentArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
+      const victimEvent = describeVictimArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
 
       applyWritablePatch(
         { tttGrid: newGrid, staffStates: newStaff },
@@ -433,6 +476,22 @@ export default function DashboardPage() {
       return;
     }
 
+    const targetSessionId = buildRecorderRowId(matchId, joinCourt);
+    const blockReason = getLateJoinBlockReason(
+      sessions,
+      matchId,
+      getCourtSession(sessions, matchId, joinCourt),
+      getCourtSession(sessions, matchId, joinCourt === "red" ? "blue" : "red"),
+      {
+        targetSessionId,
+        controlledSessionId: controlledSession?.id,
+      },
+    );
+    if (blockReason) {
+      setJoinError(blockReason);
+      return;
+    }
+
     setJoinError("");
     setJoinBusy(true);
     const recorder = activeSession?.recorder ?? getRecorderProfile()?.name;
@@ -440,6 +499,8 @@ export default function DashboardPage() {
     setJoinBusy(false);
     if (!result.ok) {
       setJoinError(result.reason ?? "Could not join match.");
+    } else {
+      setJoinError("");
     }
   };
 
@@ -464,14 +525,17 @@ export default function DashboardPage() {
     return map;
   }, [historySessions]);
   const recorderVerified = isRecorderVerified();
+  const showLogin =
+    !recorderVerified || (!activeSession && sessionBootstrapComplete);
 
-  if (!recorderVerified) {
+  if (showLogin) {
     return (
       <LoginPage
         basePath={basePath}
         syncStatus={syncStatus}
         syncHint={syncHint}
         isCloudEnabled={isCloudEnabled}
+        skipAccessCode={recorderVerified}
         onComplete={async ({ recorder, court, matchId }) => {
           if (matchId) {
             const result = await joinMatch(matchId, court, recorder);
@@ -502,6 +566,10 @@ export default function DashboardPage() {
       </div>
     );
   }
+
+  const zonePanelClass = "border border-border rounded-lg bg-card overflow-hidden shadow-sm relative";
+  const zoneHeaderBarClass = "shrink-0 flex items-center justify-between px-2 py-1 border-b border-border/40";
+  const zoneBodyClass = "p-1.5 flex flex-col min-h-0 gap-1";
 
   const zone1HeaderClass =
     court === "blue"
@@ -569,7 +637,7 @@ export default function DashboardPage() {
 
           <MatchTimerPanel
             className="w-full shrink-0"
-            activeSession={activeSession}
+            activeSession={timerDisplaySession ?? activeSession}
             controlCourt={controlledCourt ?? court}
             timerSynced={timerSynced}
             hasMyTeam={hasMyTeam}
@@ -596,8 +664,8 @@ export default function DashboardPage() {
         {/* Center column — game zones */}
         <div className="col-span-12 lg:col-span-6 flex flex-col justify-start gap-2 lg:gap-1.5 lg:min-h-0">
           {/* Zone 1 — Martial Club */}
-          <div className="border border-border rounded-lg bg-card overflow-hidden shadow-sm flex-shrink-0 relative">
-            <div className={`px-3 py-1.5 border-b border-border/40 flex items-center justify-between ${zone1HeaderClass}`}>
+          <div className={`${zonePanelClass} flex-shrink-0`}>
+            <div className={`${zoneHeaderBarClass} ${zone1HeaderClass}`}>
               <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
                 Zone 1 — Martial Club
               </span>
@@ -606,15 +674,15 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div className="p-3 flex flex-col gap-2">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <div style={{ color: "rgb(155, 95, 0)" }} className="text-[8px] font-mono uppercase tracking-widest font-bold">
+            <div className={zoneBodyClass}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
+                  <div className={sideLabelClass} style={{ color: "rgb(155, 95, 0)" }}>
                     Staff Rack
                   </div>
                   <div
-                    style={{ borderColor: "rgba(155, 95, 0, 0.4)" }}
-                    className="flex h-12 items-center justify-center border rounded-lg p-1 bg-muted/20 gap-2"
+                    style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
+                    className="flex h-11 items-center justify-center border rounded-md px-1 bg-muted/15 gap-1.5"
                   >
                     <span className={sideLabelClass}>{court === "blue" ? "OUT" : "IN"}</span>
                     <div className="flex gap-1">
@@ -645,13 +713,13 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <div style={{ color: "rgb(155, 95, 0)" }} className="text-[8px] font-mono uppercase tracking-widest font-bold">
+                <div className="space-y-0.5">
+                  <div className={sideLabelClass} style={{ color: "rgb(155, 95, 0)" }}>
                     Spearhead Rack
                   </div>
                   <div
-                    style={{ borderColor: "rgba(155, 95, 0, 0.4)" }}
-                    className="flex h-12 items-center justify-center border rounded-lg p-1 bg-muted/20 gap-2"
+                    style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
+                    className="flex h-11 items-center justify-center border rounded-md px-1 bg-muted/15 gap-1.5"
                   >
                     <span className={sideLabelClass}>OUT</span>
                     <div className="flex gap-0.5 flex-wrap justify-center">
@@ -678,7 +746,7 @@ export default function DashboardPage() {
                             : "bg-slate-500 border-slate-600 text-white shadow-md scale-105";
                         } else if (takenByOpponent) {
                           spearClass =
-                            "bg-slate-200/90 border-slate-300 text-slate-500 opacity-80 cursor-not-allowed";
+                            "bg-zinc-600/90 border-zinc-700 text-zinc-200 opacity-80 cursor-not-allowed shadow-inner brightness-75";
                         } else if (!zone1Editable) {
                           spearClass = "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-not-allowed";
                         }
@@ -687,6 +755,11 @@ export default function DashboardPage() {
                           <button
                             key={index}
                             type="button"
+                            title={
+                              takenByOpponent
+                                ? `SP${index + 1} taken by ${court === "red" ? "blue" : "red"} court`
+                                : `Spearhead SP${index + 1}`
+                            }
                             onClick={() => handleSpearheadPickup(index)}
                             disabled={!canPickThis}
                             className={`w-6 h-6 rounded-full border flex items-center justify-center text-[8px] font-bold transition-all ${spearClass}`}
@@ -718,8 +791,8 @@ export default function DashboardPage() {
           </div>
 
           {/* Zone 2 — Meihua Forest */}
-          <div className="border border-border rounded-lg bg-card overflow-hidden flex flex-col shadow-sm flex-1 lg:min-h-0 relative">
-            <div className={`shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-border/40 flex-wrap gap-1 ${zone2HeaderClass}`}>
+          <div className={`${zonePanelClass} flex flex-col flex-1 lg:min-h-0`}>
+            <div className={`${zoneHeaderBarClass} flex-wrap gap-1 ${zone2HeaderClass}`}>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
                   Zone 2 — Meihua Forest
@@ -743,26 +816,37 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="p-2 sm:p-3 flex-1 flex flex-col min-h-0">
-              <div className="flex-1 flex flex-row items-stretch justify-between gap-1 min-h-0 max-lg:min-h-[200px]">
-                <div className="w-4 sm:w-5 shrink-0 flex items-center justify-center select-none">
+            <div className={`${zoneBodyClass} flex-1`}>
+              <div className="flex-1 flex flex-row items-stretch gap-0.5 min-h-0 max-lg:min-h-[200px]">
+                <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                   <span className={verticalSideLabelClass}>{forestSideLabels.left}</span>
                 </div>
 
-                <div className="flex-1 border border-dashed border-border/50 rounded-xl p-1 sm:p-1.5 bg-muted/10 flex flex-col min-h-0 min-w-0">
-                  <ForestMapWithR2Zones className="flex-1 w-full min-h-0 gap-1 sm:gap-1.5">
-                    <div className="flex-1 grid gap-1 sm:gap-1.5 grid-cols-3 grid-rows-4 min-h-0 max-lg:min-h-[180px]">
+                <div className="flex-1 flex flex-col min-h-0 min-w-0">
+                  <ForestMapWithR2Zones className="flex-1 w-full min-h-0">
+                    <div className="flex-1 grid gap-0.5 sm:gap-1 grid-cols-3 grid-rows-4 min-h-0 max-lg:min-h-[180px]">
                       {forestRenderOrder.map((blockIndex) => {
                         const block = forestBlocks[blockIndex];
                         if (!block) return null;
                         const blockNumber = blockIndex + 1;
-
-                          const isClickable = isPrepPhase
-                            ? zone2PrepEditable
-                            : canLogEventsOnCourt &&
-                              !!block.kfsType &&
-                              !block.collected &&
-                              hasAssembledWeapon;
+                        const scoringBlock = scoringForestBlocks[blockIndex] ?? block;
+                        const canCollectForest =
+                          canLogEventsOnCourt &&
+                          !!scoringBlock.kfsType &&
+                          !scoringBlock.collected &&
+                          hasAssembledWeapon;
+                        const canReturnForest =
+                          canLogEventsOnCourt &&
+                          canReturnForestBlock(
+                            blockIndex,
+                            scoringForestBlocks,
+                            r1ArenaPlacedCount,
+                            r2ArenaPlacedCount,
+                            kfsArenaEntryCount,
+                          );
+                        const isClickable = isPrepPhase
+                          ? zone2PrepEditable
+                          : canCollectForest || canReturnForest;
 
                           return (
                             <button
@@ -771,7 +855,11 @@ export default function DashboardPage() {
                               disabled={!isClickable}
                               style={{ backgroundColor: getForestBlockColor(blockNumber) }}
                               className={`group relative h-full min-h-0 max-lg:min-h-[2.75rem] w-full rounded-lg border border-white/10 flex flex-col items-center justify-center overflow-hidden transition-all shadow-sm
-                              ${block.collected ? "opacity-25 brightness-50 border-dashed" : "opacity-100"}
+                              ${scoringBlock.collected
+                                ? canReturnForest
+                                  ? "opacity-50 brightness-75 border-dashed"
+                                  : "opacity-25 brightness-50 border-dashed"
+                                : "opacity-100"}
                               ${isClickable ? "active:scale-95 cursor-pointer hover:brightness-110 hover:shadow-md" : "cursor-not-allowed opacity-90"}`}
                             >
                               <ForestBlockLabels
@@ -788,7 +876,7 @@ export default function DashboardPage() {
                   </ForestMapWithR2Zones>
                 </div>
 
-                <div className="w-4 sm:w-5 shrink-0 flex items-center justify-center select-none">
+                <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                   <span className={verticalSideLabelClass}>{forestSideLabels.right}</span>
                 </div>
               </div>
@@ -796,27 +884,27 @@ export default function DashboardPage() {
           </div>
 
           {/* Zone 3 — Tic-Tac-Toe Arena */}
-          <div className="border border-border rounded-lg bg-card overflow-hidden shadow-sm flex flex-col flex-1 lg:min-h-0 relative">
-            <div className={`shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-border/70 ${zone3HeaderClass}`}>
+          <div className={`${zonePanelClass} flex flex-col flex-1 lg:min-h-0`}>
+            <div className={`${zoneHeaderBarClass} ${zone3HeaderClass}`}>
               <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
                 Zone 3 — Tic-Tac-Toe Arena
               </span>
-              <div className="text-[9px] font-bold px-2 py-0.5 border border-current/20 bg-background/40 backdrop-blur-md rounded font-mono">
+              <div className="text-[9px] font-bold px-1.5 py-0.5 border border-current/20 bg-background/40 backdrop-blur-md rounded font-mono">
                 {(court || DEFAULT_COURT).toUpperCase()} COURT
               </div>
             </div>
 
-            <div className="px-2 sm:px-3 pt-2 sm:pt-3 pb-1">
+            <div className={`${zoneBodyClass} flex-1`}>
               <button
                 type="button"
                 onClick={handleArenaKfsEntry}
                 disabled={!canLogArenaEntry}
-                className={`w-full h-8 rounded-md border font-bold uppercase tracking-widest transition-all text-center flex items-center justify-between px-2.5 ${
+                className={`w-full h-7 rounded-md border font-bold uppercase tracking-widest transition-all text-center flex items-center justify-between px-2 ${
                   canLogArenaEntry
                     ? court === "blue"
-                      ? "bg-[rgb(50,0,255)] text-white border-transparent hover:brightness-105 text-[10px] py-1.5 shadow-md scale-[1.002]"
-                      : "bg-[rgb(223,34,34)] text-white border-transparent hover:brightness-105 text-[10px] py-1.5 shadow-md scale-[1.002]"
-                    : "bg-muted text-muted-foreground/40 border-border/40 text-[8px] py-1 cursor-not-allowed"
+                      ? "bg-[rgb(50,0,255)] text-white border-transparent hover:brightness-105 text-[10px] shadow-md"
+                      : "bg-[rgb(223,34,34)] text-white border-transparent hover:brightness-105 text-[10px] shadow-md"
+                    : "bg-muted text-muted-foreground/40 border-border/40 text-[8px] cursor-not-allowed"
                 }`}
               >
                 <span>KFS Enter Arena (+10)</span>
@@ -824,14 +912,13 @@ export default function DashboardPage() {
                   {kfsArenaEntryCount}/{totalCollectedKfs}
                 </span>
               </button>
-            </div>
 
-            <div className="p-2 sm:p-3 pt-1 sm:pt-2 flex-1 flex flex-row justify-center items-stretch min-h-[200px] sm:min-h-[220px] lg:min-h-0 gap-1">
-              <div className="w-4 sm:w-5 shrink-0 flex items-center justify-center select-none">
+              <div className="flex-1 flex flex-row items-stretch min-h-[200px] sm:min-h-[220px] lg:min-h-0 gap-0.5">
+              <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                 <span className={verticalSideLabelClass}>IN</span>
               </div>
 
-              <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-1 sm:gap-1.5 w-full min-h-[180px] sm:min-h-[200px] lg:min-h-0">
+              <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-0.5 sm:gap-1 w-full min-h-[180px] sm:min-h-[200px] lg:min-h-0">
                 {getArenaCellRenderOrder(court).map((index) => {
                     const cell = ARENA_CELLS[index];
                     const occupant = arenaGrid[index];
@@ -839,7 +926,7 @@ export default function DashboardPage() {
                     const isOpponentCell = occupant !== null && occupant !== court;
                     const isR1Row = cell.row === 1;
                     const canPlaceFromZone2 =
-                      isR1Row ? r1ArenaPlacedCount < r1CollectedCount : r2ArenaPlacedCount < r2CollectedCount;
+                      isR1Row ? r1ArenaPlacedCount < scoringR1Collected : r2ArenaPlacedCount < scoringR2Collected;
                     const canClickCell =
                       canScoreZones &&
                       (isOwnCell ||
@@ -888,8 +975,9 @@ export default function DashboardPage() {
                 })}
               </div>
 
-              <div className="w-4 sm:w-5 shrink-0 flex items-center justify-center select-none">
+              <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                 <span className={verticalSideLabelClass}>OUT</span>
+              </div>
               </div>
             </div>
           </div>

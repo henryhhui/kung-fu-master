@@ -5,10 +5,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { ChevronLeft, ChevronRight, Grid3x3, Search, Shuffle } from "lucide-react";
-import { PageShell, Panel } from "@/components/layout/Panel";
+import { PageShell } from "@/components/layout/PageShell";
+import { Panel } from "@/components/layout/Panel";
+import { ANALYTICS_PAGE_MAIN_CLASS } from "@/components/layout/pageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
-import { ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
+import { ForestMapGrid } from "@/features/forest/components/ForestMapGrid";
 import { ForestMapFrame } from "@/features/forest/components/ForestMapFrame";
 import { ForestMapWithR2Zones } from "@/features/forest/components/ForestMapWithR2Zones";
 import {
@@ -95,13 +97,13 @@ export default function ForestLayoutsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Z2 Layout Catalog"
+        title="Zone 2 — Meihua Forest Catalog"
         icon={<Grid3x3 className="h-5 w-5 text-emerald-600 shrink-0" />}
         backHref="/summary"
         backLabel="Summary"
       />
 
-      <main className="flex-1 p-3 sm:p-5 max-w-6xl mx-auto w-full space-y-4">
+      <main className={ANALYTICS_PAGE_MAIN_CLASS}>
         <Panel title="Placement rules (ABU Robocon 2026)">
           <ul className="text-[10px] text-muted-foreground space-y-1.5 list-disc pl-4 leading-relaxed">
             <li>

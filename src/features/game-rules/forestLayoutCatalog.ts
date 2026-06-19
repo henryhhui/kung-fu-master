@@ -226,10 +226,6 @@ function loadCustomLayoutsRaw(): ForestLayoutCatalogEntry[] {
   return customEntries;
 }
 
-function saveCustomLayoutsRaw(entries: ForestLayoutCatalogEntry[]) {
-  customEntries = entries;
-}
-
 let customCache: CustomLayoutStore | null = null;
 
 export function getCustomLayouts(): CustomLayoutStore {
@@ -238,50 +234,6 @@ export function getCustomLayouts(): CustomLayoutStore {
   const bySignature = new Map(entries.map((entry) => [entry.signature, entry]));
   customCache = { entries, bySignature };
   return customCache;
-}
-
-export function invalidateCustomLayoutCache() {
-  customCache = null;
-}
-
-/** Register a valid layout; returns custom ID (Z2-C-###) or existing catalog ID. */
-export function registerCustomForestLayout(types: ScrollType[]): {
-  ok: true;
-  id: string;
-  created: boolean;
-} | { ok: false; reason: string } {
-  if (!isValidForestLayout(types)) {
-    return { ok: false, reason: "Invalid layout — check R1/R2/Fake counts and block rules." };
-  }
-  const signature = blocksToSignature(types);
-  const catalog = getForestLayoutCatalog();
-  const existing = catalog.bySignature.get(signature);
-  if (existing) return { ok: true, id: existing.id, created: false };
-
-  const custom = getCustomLayouts();
-  const existingCustom = custom.bySignature.get(signature);
-  if (existingCustom) return { ok: true, id: existingCustom.id, created: false };
-
-  const index = custom.entries.length + 1;
-  const entry: ForestLayoutCatalogEntry = {
-    id: `Z2-C-${String(index).padStart(4, "0")}`,
-    index: FOREST_LAYOUT_CATALOG_SIZE + index,
-    signature,
-    blocks: [...types],
-  };
-  const next = [...custom.entries, entry];
-  saveCustomLayoutsRaw(next);
-  invalidateCustomLayoutCache();
-  return { ok: true, id: entry.id, created: true };
-}
-
-export function verifyCatalogGeneration(): { count: number; expected: number; valid: boolean } {
-  const catalog = getForestLayoutCatalog();
-  return {
-    count: catalog.entries.length,
-    expected: FOREST_LAYOUT_CATALOG_SIZE,
-    valid: catalog.entries.length === FOREST_LAYOUT_CATALOG_SIZE,
-  };
 }
 
 /** Compact legend for tooltips, e.g. "B1:R1 B4:R2 B7:Fake" */

@@ -51,10 +51,6 @@ export const COMPETITION_TEAMS: TeamRosterEntry[] = [
 ];
 
 export const DEFAULT_TEAM = "HKU - Virtus";
-/** @deprecated Use DEFAULT_TEAM */
-export const DEFAULT_PRACTICE_TEAM = DEFAULT_TEAM;
-/** @deprecated Use DEFAULT_TEAM */
-export const DEFAULT_SCOUT_TEAM = DEFAULT_TEAM;
 
 export function findTeam(value: string | undefined): TeamRosterEntry | undefined {
   if (!value) return undefined;

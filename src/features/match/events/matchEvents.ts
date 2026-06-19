@@ -21,7 +21,10 @@ export const MatchEvents = {
     `Z1_WEAPON_ASSEMBLE_S${staffIndex + 1}_SP${spearheadIndex + 1}`,
   r1Collected: (block: number) => `Z2_R1_COLLECTED_B${block + 1}`,
   r2Collected: (block: number) => `Z2_R2_COLLECTED_B${block + 1}`,
+  r1Returned: (block: number) => `Z2_R1_RETURNED_B${block + 1}`,
+  r2Returned: (block: number) => `Z2_R2_RETURNED_B${block + 1}`,
   fakeTouch: (block: number) => `Z2_FAKE_TOUCH_B${block + 1}`,
+  fakeReturned: (block: number) => `Z2_FAKE_RETURNED_B${block + 1}`,
   arenaPlace: (court: CourtSide, cell: string) => `Z3_${court.toUpperCase()}_${cell}`,
   arenaPoke: (cell: string) => `Z3_POKE_${cell}`,
   opponentArenaPoke: (attacker: CourtSide, victim: CourtSide, cell: string) =>
@@ -62,6 +65,29 @@ export function describeForestCollect(blockIndex: number, scroll: "r1" | "r2" | 
   return {
     type: MatchEvents.fakeTouch(blockIndex),
     text: `Violation · Zone 2 fake KFS touched at block ${block}`,
+    points: 0,
+  };
+}
+
+export function describeForestReturn(blockIndex: number, scroll: "r1" | "r2" | "fake") {
+  const block = blockIndex + 1;
+  if (scroll === "r1") {
+    return {
+      type: MatchEvents.r1Returned(blockIndex),
+      text: `Zone 2 · R1 KFS returned to block ${block}`,
+      points: 0,
+    };
+  }
+  if (scroll === "r2") {
+    return {
+      type: MatchEvents.r2Returned(blockIndex),
+      text: `Zone 2 · R2 KFS returned to block ${block}`,
+      points: 0,
+    };
+  }
+  return {
+    type: MatchEvents.fakeReturned(blockIndex),
+    text: `Zone 2 · Fake KFS returned to block ${block}`,
     points: 0,
   };
 }

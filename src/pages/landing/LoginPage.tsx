@@ -31,6 +31,8 @@ export interface LoginPageProps {
   syncStatus: SyncStatus;
   syncHint: string | null;
   isCloudEnabled: boolean;
+  /** Returning recorder — skip access code, only pick new/join. */
+  skipAccessCode?: boolean;
   onComplete: (options: {
     recorder: string;
     court: CourtSide;
@@ -51,6 +53,7 @@ export function LoginPage({
   syncStatus,
   syncHint,
   isCloudEnabled,
+  skipAccessCode = false,
   onComplete,
 }: LoginPageProps) {
   const [intent, setIntent] = useState<LoginIntent>("new");
@@ -70,7 +73,7 @@ export function LoginPage({
       setError("Enter your recorder name.");
       return;
     }
-    if (password !== ACCESS_CODE) {
+    if (!skipAccessCode && password !== ACCESS_CODE) {
       setError("Incorrect access code.");
       return;
     }
@@ -134,7 +137,7 @@ export function LoginPage({
           <section className="glass-panel rounded-2xl overflow-hidden w-full max-w-sm mx-auto lg:max-w-none lg:mx-0">
             <div className="glass-panel-header">
               <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
-                Recorder sign-in
+                {skipAccessCode ? "Start or join a match" : "Recorder sign-in"}
               </h2>
             </div>
 
@@ -182,6 +185,7 @@ export function LoginPage({
                 </div>
               </div>
 
+              {!skipAccessCode && (
               <div className="space-y-1.5">
                 <FieldLabel>Access code</FieldLabel>
                 <div className="relative">
@@ -204,6 +208,13 @@ export function LoginPage({
                   </button>
                 </div>
               </div>
+              )}
+
+              {intent === "new" && (
+                <p className="text-[10px] text-muted-foreground/80 leading-relaxed px-0.5">
+                  A new match gets the next ID for today (01, 02, …) — not an existing one.
+                </p>
+              )}
 
               <div className="space-y-1.5">
                 <FieldLabel>Your court</FieldLabel>
@@ -224,6 +235,12 @@ export function LoginPage({
                     />
                   </div>
                 </div>
+              )}
+
+              {intent === "join" && (
+                <p className="text-[10px] text-muted-foreground/80 leading-relaxed px-0.5">
+                  Join the opposite court only during setup — once match phase starts, that court is locked.
+                </p>
               )}
 
               {error && (

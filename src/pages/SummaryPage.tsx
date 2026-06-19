@@ -14,7 +14,8 @@ import { isTouchedSession } from "@/features/match/storage";
 import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
 import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
-import { PageShell } from "@/components/layout/Panel";
+import { PageShell } from "@/components/layout/PageShell";
+import { ANALYTICS_PAGE_MAIN_CLASS } from "@/components/layout/pageLayout";
 import { NotesPanel } from "@/components/layout/NotesPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EventLog } from "@/components/match/EventLog";
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { MatchAnalyticsTable } from "@/features/summary/components/MatchAnalyticsTable";
 import { SummaryLeaderboards } from "@/features/summary/components/SummaryLeaderboards";
-import { ForestMapGrid } from "@/features/summary/components/ForestMapGrid";
+import { ForestMapGrid } from "@/features/forest/components/ForestMapGrid";
 import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutIdLink";
 import { KeyTimingStrip } from "@/features/summary/components/KeyTimingStrip";
 import { KeyTimingAveragesTable } from "@/features/summary/components/KeyTimingAveragesTable";
@@ -562,7 +563,7 @@ export default function SummaryPage() {
         }
       />
 
-      <main className="flex-1 p-3 sm:p-5 max-w-6xl mx-auto w-full space-y-4">
+      <main className={ANALYTICS_PAGE_MAIN_CLASS}>
         {activeSession && section === "overview" && (
           <LiveMatchInsights session={activeSession} onOpenDashboard={() => setLocation("/")} />
         )}
