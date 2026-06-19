@@ -493,17 +493,26 @@ function useMatchSessionState() {
 
       if (remoteRow) {
         const mapped = mapDbRowToSession(remoteRow as Record<string, unknown>);
-        const session = migrateSession(
-          mapped.recorder
-            ? mapped
-            : { ...mapped, recorder: recorder ?? getRecorderProfile()?.name },
-        );
+        const recorderName = recorder ?? getRecorderProfile()?.name;
+        const session = migrateSession({
+          ...mapped,
+          recorder: mapped.recorder ?? recorderName,
+          recorders: Array.from(
+            new Set([...(mapped.recorders ?? []), recorderName].filter(Boolean) as string[]),
+          ),
+        });
         activeSessionRef.current = session;
         setActiveSession(session);
         persistActiveSessionId(session.id);
         setSessions((previous) => upsertSessionsList(previous, session));
         claimControlledSession(session);
-        if (!mapped.recorder && session.recorder) {
+        if (
+          recorderName &&
+          !mapped.recorders?.includes(recorderName) &&
+          recorderName !== mapped.recorder
+        ) {
+          void persistSessionRemote(session);
+        } else if (!mapped.recorder && session.recorder) {
           void persistSessionRemote(session);
         }
         return { ok: true as const, session };

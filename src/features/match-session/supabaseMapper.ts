@@ -43,6 +43,11 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
     spearheadStates: (row.spearhead_states ?? Array(6).fill(false)) as boolean[],
     matchFinished: Boolean(row.is_finished ?? row.match_finished ?? false),
     matchTimer: (row.match_timer ?? row.matchTimer ?? createDefaultMatchTimerState("red")) as MatchSession["matchTimer"],
+    recorders: Array.isArray(row.recorders)
+      ? (row.recorders as MatchSession["recorders"])
+      : row.recorder
+        ? [String(row.recorder)]
+        : [],
     createdAt,
   });
 }
@@ -70,6 +75,7 @@ export function mapSessionToDbRow(session: MatchSession): Record<string, unknown
     spearhead_states: session.spearheadStates,
     is_finished: session.matchFinished,
     match_timer: session.matchTimer,
+    recorders: session.recorders,
     created_at: new Date(session.createdAt).toISOString(),
     updated_at: new Date().toISOString(),
   };

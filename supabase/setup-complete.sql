@@ -7,6 +7,7 @@ create table if not exists public.match_sessions (
   match_id text not null,
   match_label text,
   recorder text,
+  recorders jsonb not null default '[]'::jsonb,
   court text not null check (court in ('red', 'blue')),
   mode text not null default 'match',
   team_name text,
@@ -32,6 +33,7 @@ create table if not exists public.match_sessions (
 alter table public.match_sessions
   add column if not exists match_timer jsonb not null default '{}'::jsonb;
 
+alter table public.match_sessions add column if not exists recorders jsonb not null default '[]'::jsonb;
 create index if not exists match_sessions_match_id_idx on public.match_sessions (match_id);
 create index if not exists match_sessions_created_at_idx on public.match_sessions (created_at desc);
 

@@ -57,6 +57,11 @@ export function migrateSession(session: MatchSession): MatchSession {
     matchFinished: session.matchFinished ?? false,
     opponentScore: session.opponentScore ?? 0,
     matchTimer: migrateMatchTimerState(session.matchTimer, court),
+    recorders: Array.isArray(session.recorders)
+      ? session.recorders
+      : session.recorder
+        ? [session.recorder]
+        : [],
     mode: "match",
   };
 }
@@ -78,6 +83,7 @@ export function createSession(options: CreateSessionOptions): MatchSession {
     id: buildRecorderRowId(matchId, court),
     matchId,
     recorder,
+    recorders: recorder ? [recorder] : [],
     court,
     mode: "match",
     events: [],
@@ -145,16 +151,15 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
     tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid),
     events,
     totalPoints: sumEventPoints(events),
-    staffStates: local.staffStates.map((picked, index) => picked || remote.staffStates[index]),
-    spearheadStates: local.spearheadStates,
-    forestBlocks: local.forestBlocks.map((block, index) => {
-      const other = remote.forestBlocks[index] ?? block;
-      return {
-        ...block,
-        kfsType: block.kfsType ?? other.kfsType,
-        collected: block.collected || other.collected,
-      };
-    }),
+    staffStates: remote.staffStates.length === local.staffStates.length ? remote.staffStates : local.staffStates,
+    spearheadStates:
+      remote.spearheadStates.length === local.spearheadStates.length
+        ? remote.spearheadStates
+        : local.spearheadStates,
+    forestBlocks:
+      remote.forestBlocks.length === local.forestBlocks.length
+        ? remote.forestBlocks
+        : local.forestBlocks,
     notes: remote.notes.length > local.notes.length ? remote.notes : local.notes,
     recorder: remote.recorder ?? local.recorder,
     team: remote.team ?? local.team,
@@ -164,6 +169,14 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
     matchLabel: remote.matchLabel ?? local.matchLabel,
     opponentTeam: remote.opponentTeam ?? local.opponentTeam,
     opponentScore: remote.opponentScore ?? local.opponentScore,
+    recorders: Array.from(
+      new Set([
+        ...local.recorders,
+        ...remote.recorders,
+        ...(local.recorder ? [local.recorder] : []),
+        ...(remote.recorder ? [remote.recorder] : []),
+      ].filter(Boolean) as string[]),
+    ),
     matchFinished: remote.matchFinished || local.matchFinished,
   });
 }
@@ -175,6 +188,11 @@ export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: Mat
   return migrateSession({
     ...remote,
     tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid),
+    recorders: Array.isArray(remote.recorders)
+      ? remote.recorders
+      : remote.recorder
+        ? [remote.recorder]
+        : [],
     matchFinished: remote.matchFinished || _local.matchFinished,
   });
 }

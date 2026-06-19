@@ -32,6 +32,7 @@ export interface MatchSession {
   matchId: string;
   matchLabel?: string;
   recorder?: string;
+  recorders: string[];
   court: CourtSide;
   mode: SessionMode;
   team?: string;
@@ -44,6 +45,8 @@ export interface MatchSession {
   notes: string;
   totalPoints: number;
   tttGrid: ArenaTeam[];
+  /** Recorders currently logging this court row. */
+  recorders: string[];
   /** Per-court Zone 2 layout — NOT synced between red/blue recorders. */
   forestBlocks: ForestBlock[];
   staffStates: boolean[];

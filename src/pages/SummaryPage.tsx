@@ -131,8 +131,14 @@ function SessionRow({
               </SelectContent>
             </Select>
           </div>
-          {session.recorder && (
-            <Badge variant="outline" className="text-[9px] font-normal">Rec: {session.recorder}</Badge>
+          {session.recorders.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {session.recorders.map((name) => (
+                <Badge key={name} variant="outline" className="text-[9px] font-normal">
+                  Rec: {name}
+                </Badge>
+              ))}
+            </div>
           )}
         </div>
         <div className="text-right shrink-0">
