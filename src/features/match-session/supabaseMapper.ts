@@ -16,6 +16,12 @@ function parseRecorderField(value?: unknown): string[] {
     .filter(Boolean);
 }
 
+function formatRecorderField(recorders: string[]): string | undefined {
+  const unique = Array.from(new Set(recorders.map((name) => name.trim()).filter(Boolean)));
+  if (unique.length === 0) return undefined;
+  return unique.length === 1 ? unique[0] : unique.join(", ");
+}
+
 export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
   const rawCreatedAt = row.created_at ?? row.createdAt;
   const createdAt =

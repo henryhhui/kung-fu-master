@@ -32,7 +32,6 @@ export interface MatchSession {
   matchId: string;
   matchLabel?: string;
   recorder?: string;
-  recorders: string[];
   court: CourtSide;
   mode: SessionMode;
   team?: string;
