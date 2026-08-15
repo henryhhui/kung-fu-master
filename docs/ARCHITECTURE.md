@@ -1,4 +1,4 @@
-# TrackMaster architecture
+# Kung Fu Master architecture
 
 How modules connect and how match data flows through the app.
 
@@ -16,7 +16,7 @@ Primary type: `MatchSession` (`src/features/match/types.ts`).
 |-------|------|
 | `matchId` | Shared id for both courts (`KFQ-YYMMDD-NN`) |
 | `id` | Row key (`matchId__red` or `__blue`) |
-| `team` | Full team label (`HKU - Virtus`) — used for summary team filter |
+| `team` | Full team value (`Hong Kong - HKU`) — used for summary team filter |
 | `university` | Institution code (`HKU`) — metadata only |
 | `events` | Timestamped log entries |
 | `tttGrid` | Zone 3 occupancy (9 cells, synced) |
@@ -90,12 +90,14 @@ UI conventions: [`docs/UI_GUIDELINES.md`](UI_GUIDELINES.md).
 
 ## 6) Database
 
-Tables in `supabase/setup-complete.sql`:
+Canonical schema: `supabase/setup-complete.sql`. Column names are the snake_case of the TypeScript fields (e.g. `matchId` → `match_id`, `matchFinished` → `match_finished`, `team` → `team`).
 
-- `match_sessions`
-- `team_forest_layouts`
-- `team_robot_names`
-- `team_layout_notes`
+| Table | TypeScript |
+|-------|------------|
+| `match_sessions` | `MatchSession` |
+| `team_forest_layouts` | `TeamForestLayout` |
+| `team_robot_names` | `TeamRobotNames` |
+| `team_layout_notes` | per-team planner note |
 
 ## 7) Conventions
 

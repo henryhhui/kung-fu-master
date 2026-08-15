@@ -10,7 +10,8 @@ import { EventLog } from "@/components/match/EventLog";
 import { Panel } from "@/components/layout/Panel";
 import type { MatchSession } from "@/features/match/types";
 import { Badge } from "@/components/ui/badge";
-import { sessionHasTeam } from "@/features/game-rules/teamRoster";
+import { formatTeamLabel, sessionHasTeam } from "@/features/game-rules/teamRoster";
+import { formatRecorderDisplay } from "@/features/match/recorders";
 
 interface LiveMatchInsightsProps {
   session: MatchSession;
@@ -19,7 +20,9 @@ interface LiveMatchInsightsProps {
 
 export function LiveMatchInsights({ session, onOpenDashboard }: LiveMatchInsightsProps) {
   const metrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
-  const teamLabel = session.team ?? session.university ?? "No team";
+  const teamLabel = sessionHasTeam(session)
+    ? formatTeamLabel(session.team ?? session.university)
+    : "No team";
 
   return (
     <Panel
@@ -56,8 +59,11 @@ export function LiveMatchInsights({ session, onOpenDashboard }: LiveMatchInsight
           <span className="text-muted-foreground truncate">
             {sessionHasTeam(session) ? teamLabel : "Team not set"}
           </span>
+          <span className="text-muted-foreground truncate">
+            Recorder · {formatRecorderDisplay(session)}
+          </span>
           <span className="ml-auto font-mono font-black text-primary tabular-nums">
-            {session.totalPoints} pts
+            {metrics.kungFuMasterWinner === session.court ? "KFM" : `${session.totalPoints} pts`}
           </span>
         </div>
 

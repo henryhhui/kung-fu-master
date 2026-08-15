@@ -8,7 +8,7 @@ import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
 import type { ArenaTeam, CourtSide, MatchSession, ScrollType } from "@/features/match/types";
 import { ARENA_CELLS, canPickupSpearheadAtSlot, COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT, getArenaCellRenderOrder, getStaffRackRenderOrder, MATCH_DURATION_SECONDS, SPEARHEAD_RACK_SIZE } from "@/features/game-rules/gameConstants";
-import { getAssembledGearLocks, canReturnSpearheadSlot, canReturnStaffSlot, pickGearForAssembly } from "@/features/game-rules/zone1Gear";
+import { getAssembledGearLocks, canReturnSpearheadSlot, canReturnStaffSlot, pickGearForAssembly, pickStaffForOpponentPoke } from "@/features/game-rules/zone1Gear";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
 import { MatchTimerPanel } from "@/features/dashboard/components/MatchTimerPanel";
@@ -29,7 +29,7 @@ import {
   describeStaffPickup,
   describeWeaponAssembly,
   isArenaKfsEntryEvent,
-  isOpponentArenaPokeEvent,
+  isAttackerOpponentArenaPokeEvent,
   isWeaponAssemblyEvent,
 } from "@/features/match/events/matchEvents";
 import { ForestBlockLabels } from "@/features/forest/components/ForestBlockLabels";
@@ -56,6 +56,7 @@ import {
   isTouchedSession,
   isMatchClockActiveForMatch,
 } from "@/features/match/storage";
+import { formatRecorderDisplay } from "@/features/match/recorders";
 import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
 import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
@@ -259,9 +260,11 @@ export default function DashboardPage() {
   const kfsArenaEntryCount =
     scoringSession?.events.filter((event) => isArenaKfsEntryEvent(event.type)).length ?? 0;
   const opponentPokeCount =
-    scoringSession?.events.filter((event) => isOpponentArenaPokeEvent(event.type)).length ?? 0;
+    scoringSession?.events.filter((event) => isAttackerOpponentArenaPokeEvent(event.type, controlCourt))
+      .length ?? 0;
+  const hasPokeStaff = staffStates.some((picked, index) => picked && !lockedStaff.has(index));
   const canOpponentPoke =
-    canScoreZones && weaponsAssembled > opponentPokeCount && staffStates.some(Boolean);
+    canScoreZones && weaponsAssembled > opponentPokeCount && hasPokeStaff;
 
   const hasAssembledWeapon = weaponsAssembled > 0;
   const canLogArenaEntry = canLogEventsOnCourt && kfsArenaEntryCount < totalCollectedKfs;
@@ -415,7 +418,7 @@ export default function DashboardPage() {
     } else if (currentOccupant !== null && currentOccupant !== controlCourt) {
       if (!canOpponentPoke) return;
 
-      const staffIndex = staffStates.findIndex(Boolean);
+      const staffIndex = pickStaffForOpponentPoke(staffStates, lockedStaff);
       if (staffIndex < 0) return;
 
       const victimCourt = currentOccupant;
@@ -494,7 +497,7 @@ export default function DashboardPage() {
 
     setJoinError("");
     setJoinBusy(true);
-    const recorder = activeSession?.recorder ?? getRecorderProfile()?.name;
+    const recorder = getRecorderProfile()?.name ?? activeSession?.recorders[0];
     const result = await joinMatch(matchId, joinCourt, recorder);
     setJoinBusy(false);
     if (!result.ok) {
@@ -610,7 +613,7 @@ export default function DashboardPage() {
         onCourtSwitch={(side) => void handleCourtSwitch(side)}
         onJoinMatch={handleJoinMatch}
         onNewMatch={() =>
-          void createMatch(court, activeSession.recorder ?? getRecorderProfile()?.name)
+          void createMatch(court, getRecorderProfile()?.name ?? activeSession.recorders[0])
         }
         onOpenSummary={() => setLocation("/summary")}
         onReset={handleClearCurrentSessionData}
@@ -1065,7 +1068,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <div className="flex items-center justify-between mt-0.5 text-muted-foreground">
-                        <span className="truncate">{session.recorder ?? "—"}</span>
+                        <span className="truncate">{formatRecorderDisplay(session)}</span>
                         <span className="font-bold text-primary tabular-nums shrink-0">
                           {session.totalPoints}pt
                         </span>

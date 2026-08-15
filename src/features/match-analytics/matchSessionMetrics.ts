@@ -3,12 +3,14 @@
  */
 
 import { resolveForestLayoutId } from "@/features/game-rules/forestLayoutCatalog";
+import { formatTeamLabel } from "@/features/game-rules/teamRoster";
 import type { ArenaTeam, MatchSession } from "@/features/match/types";
 import { ARENA_CELLS } from "@/features/game-rules/gameConstants";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import {
   isArenaKfsEntryEvent,
   isArenaPlaceEvent,
+  isFakeTouchEvent,
   isKfmWinEvent,
   isPrepCompleteEvent,
   isR1CollectEvent,
@@ -84,7 +86,7 @@ export function formatSessionLeaderboardLabel(session: MatchSession): string {
 }
 
 export function formatSessionTeamLabel(session: MatchSession): string {
-  return session.team ?? session.university ?? "—";
+  return formatTeamLabel(session.team ?? session.university);
 }
 
 export function buildEquipmentStatsLabel(session: MatchSession, weaponCount: number): string {
@@ -141,9 +143,13 @@ export function computeMatchSessionMetrics(session: MatchSession): MatchSessionM
     r1ScrollsCollected: blocks.filter((block) => block.kfsType === "r1" && block.collected).length,
     r2ScrollsCollected: blocks.filter((block) => block.kfsType === "r2" && block.collected).length,
     kfsArenaEntryCount: events.filter((event) => isArenaKfsEntryEvent(event.type)).length,
-    fakeScrollTouches: events.filter((event) => event.type.includes("FAKE")).length,
-    arenaPlacementsBlue: events.filter((event) => event.type.startsWith("Z3_BLUE_")).length,
-    arenaPlacementsRed: events.filter((event) => event.type.startsWith("Z3_RED_")).length,
+    fakeScrollTouches: events.filter((event) => isFakeTouchEvent(event.type)).length,
+    arenaPlacementsBlue: events.filter(
+      (event) => isArenaPlaceEvent(event.type) && event.type.startsWith("Z3_BLUE_"),
+    ).length,
+    arenaPlacementsRed: events.filter(
+      (event) => isArenaPlaceEvent(event.type) && event.type.startsWith("Z3_RED_"),
+    ).length,
     kungFuMasterWinner: detectKungFuMasterWin(session.tttGrid ?? []),
     forestLayoutKey: buildForestLayoutKey(session),
     equipmentStatsLabel: buildEquipmentStatsLabel(session, weaponAssemblyEvents.length),

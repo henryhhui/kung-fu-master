@@ -1,11 +1,16 @@
 /**
- * Competition team roster — single source of truth for practice & scout dropdowns.
+ * Competition team roster — ABU Robocon 2026 international contest (16 teams / 15 regions).
  */
 
 export interface TeamRosterEntry {
   value: string;
+  /** Plain display name (no flag). */
   label: string;
+  /** Country / region code used for filters. */
   uni: string;
+  flag: string;
+  /** Compact scoreboard name (without flag). */
+  shortName: string;
   robot1: string;
   robot2: string;
 }
@@ -32,31 +37,91 @@ export function mergeTeamEntry(base: TeamRosterEntry): TeamRosterEntry {
   };
 }
 
+function entry(
+  region: string,
+  flag: string,
+  options?: {
+    value?: string;
+    shortName?: string;
+    robot1?: string;
+    robot2?: string;
+  },
+): TeamRosterEntry {
+  const value = options?.value ?? region;
+  return {
+    value,
+    label: value,
+    uni: region,
+    flag,
+    shortName: options?.shortName ?? region,
+    robot1: options?.robot1 ?? "R1",
+    robot2: options?.robot2 ?? "R2",
+  };
+}
+
+/** Home team shown first in dropdowns (HKU representative). */
+export const PRIORITY_TEAM_VALUES = ["Hong Kong - HKU"] as const;
+
 export const COMPETITION_TEAMS: TeamRosterEntry[] = [
-  { value: "CityU - DreamComeTrue", label: "CityU - DreamComeTrue", uni: "CityU", robot1: "R1", robot2: "R2" },
-  { value: "CityU - DreamWalk", label: "CityU - DreamWalk", uni: "CityU", robot1: "R1", robot2: "R2" },
-  { value: "CUHK - Power Builder", label: "CUHK - Power Builder", uni: "CUHK", robot1: "R1", robot2: "R2" },
-  { value: "CUHK - Power Shuttle", label: "CUHK - Power Shuttle", uni: "CUHK", robot1: "R1", robot2: "R2" },
-  { value: "EdUHK - Architeacher", label: "EdUHK - Architeacher", uni: "EdUHK", robot1: "R1", robot2: "R2" },
-  { value: "HKBU - HKBU Robotics", label: "HKBU - HKBU Robotics", uni: "HKBU", robot1: "R1", robot2: "R2" },
-  { value: "HKU - Sapientia", label: "HKU - Sapientia", uni: "HKU", robot1: "Nezha", robot2: "Wukong" },
-  { value: "HKU - Virtus", label: "HKU - Virtus", uni: "HKU", robot1: "Po", robot2: "Oogway" },
-  { value: "HKUST - Fiery Dragon", label: "HKUST - Fiery Dragon", uni: "HKUST", robot1: "R1", robot2: "R2" },
-  { value: "HKUST - War Dragon", label: "HKUST - War Dragon", uni: "HKUST", robot1: "R1", robot2: "R2" },
-  { value: "IVE - Adversity Saga", label: "IVE - Adversity Saga", uni: "IVE", robot1: "R1", robot2: "R2" },
-  { value: "IVE - Autobots Fighter", label: "IVE - Autobots Fighter", uni: "IVE", robot1: "R1", robot2: "R2" },
-  { value: "LingU - LU Robotics Team", label: "LingU - LU Robotics Team", uni: "LingU", robot1: "R1", robot2: "R2" },
-  { value: "PolyU - PolyBotics", label: "PolyU - PolyBotics", uni: "PolyU", robot1: "R1", robot2: "R2" },
-  { value: "PolyU - Redbricks", label: "PolyU - Redbricks", uni: "PolyU", robot1: "R1", robot2: "R2" },
+  entry("Cambodia", "🇰🇭"),
+  entry("China", "🇨🇳"),
+  entry("Egypt", "🇪🇬"),
+  entry("Fiji", "🇫🇯"),
+  entry("Hong Kong", "🇭🇰", {
+    value: "Hong Kong - HKU",
+    shortName: "HKU",
+    robot1: "Po",
+    robot2: "Oogway",
+  }),
+  entry("Hong Kong", "🇭🇰", {
+    value: "Hong Kong - CUHK",
+    shortName: "CUHK",
+  }),
+  entry("India", "🇮🇳"),
+  entry("Indonesia", "🇮🇩"),
+  entry("Japan", "🇯🇵"),
+  entry("Kazakhstan", "🇰🇿"),
+  entry("Macao", "🇲🇴"),
+  entry("Malaysia", "🇲🇾"),
+  entry("Mongolia", "🇲🇳"),
+  entry("Nepal", "🇳🇵"),
+  entry("Thailand", "🇹🇭"),
+  entry("Vietnam", "🇻🇳"),
 ];
 
-export const DEFAULT_TEAM = "HKU - Virtus";
+export const DEFAULT_TEAM = PRIORITY_TEAM_VALUES[0];
 
 export function findTeam(value: string | undefined): TeamRosterEntry | undefined {
   if (!value) return undefined;
   const base = COMPETITION_TEAMS.find((team) => team.value === value);
   if (!base) return undefined;
   return mergeTeamEntry(base);
+}
+
+/** Plain team name when known; otherwise the raw stored value. */
+export function formatTeamLabel(value: string | undefined): string {
+  if (!value?.trim()) return "TBD";
+  return findTeam(value)?.label ?? value;
+}
+
+/** Dropdown-only label with country flag. */
+export function formatTeamPickerLabel(team: TeamRosterEntry): string {
+  return `${team.flag} ${team.label}`;
+}
+
+/** Dropdown label from a stored team value (falls back to plain text). */
+export function formatTeamPickerLabelFromValue(value: string | undefined): string {
+  const team = findTeam(value);
+  if (team) return formatTeamPickerLabel(team);
+  return formatTeamLabel(value);
+}
+
+/** Compact scoreboard label without flag. */
+export function formatTeamShortLabel(value: string | undefined): string {
+  if (!value?.trim()) return "TBD";
+  const team = findTeam(value);
+  if (!team) return value.split(" - ").pop() ?? value;
+  return team.shortName;
 }
 
 export function teamSelectPayload(value: string) {
@@ -69,7 +134,7 @@ export function teamSelectPayload(value: string) {
   };
 }
 
-/** Institution code (e.g. HKU) for filters — works with legacy rows that stored full team name. */
+/** Region / institution code for filters — works with legacy rows that stored full team name. */
 export function getSessionInstitution(session?: {
   team?: string;
   university?: string;
@@ -100,14 +165,14 @@ export function clearTeamPayload() {
   return { team: undefined, university: undefined, robot1: undefined, robot2: undefined };
 }
 
-/** HKU teams first (Virtus, Sapientia), then all others A–Z. */
+/** Hong Kong - HKU first, then all others A–Z. */
 export function teamsForDropdown(): TeamRosterEntry[] {
-  const hkuOrder = ["HKU - Virtus", "HKU - Sapientia"];
-  const hkuTeams = hkuOrder
-    .map((value) => findTeam(value))
-    .filter((team): team is TeamRosterEntry => team !== undefined);
-  const others = COMPETITION_TEAMS.filter((team) => team.uni !== "HKU")
+  const priority = new Set<string>(PRIORITY_TEAM_VALUES);
+  const homeTeams = PRIORITY_TEAM_VALUES.map((value) => findTeam(value)).filter(
+    (team): team is TeamRosterEntry => team !== undefined,
+  );
+  const others = COMPETITION_TEAMS.filter((team) => !priority.has(team.value))
     .map(mergeTeamEntry)
-    .sort((a, b) => a.label.localeCompare(b.label));
-  return [...hkuTeams, ...others];
+    .sort((a, b) => a.value.localeCompare(b.value));
+  return [...homeTeams, ...others];
 }

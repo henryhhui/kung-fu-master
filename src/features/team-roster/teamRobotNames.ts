@@ -1,5 +1,6 @@
 /**
  * Per-team R1/R2 robot name overrides — DB row types and mappers.
+ * Column names are the snake_case of TeamRobotNames (see supabase/setup-complete.sql).
  */
 
 export interface TeamRobotNames {
@@ -7,6 +8,14 @@ export interface TeamRobotNames {
   robot1: string;
   robot2: string;
   updatedAt: string;
+}
+
+/** Postgres row for public.team_robot_names. */
+export interface TeamRobotNamesRow {
+  team_value: string;
+  robot1: string;
+  robot2: string;
+  updated_at: string;
 }
 
 export const TEAM_ROBOT_NAMES_TABLE =
@@ -24,7 +33,7 @@ export function mapTeamRobotNamesRow(row: Record<string, unknown>): TeamRobotNam
   };
 }
 
-export function mapTeamRobotNamesToRow(entry: TeamRobotNames): Record<string, unknown> {
+export function mapTeamRobotNamesToRow(entry: TeamRobotNames): TeamRobotNamesRow {
   return {
     team_value: entry.teamValue,
     robot1: entry.robot1,

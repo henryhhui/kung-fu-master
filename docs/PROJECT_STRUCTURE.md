@@ -1,9 +1,9 @@
 # Project structure
 
-TrackMaster uses a **feature-first** layout: domain logic under `src/features`, routes under `src/pages`, shared UI under `src/components`.
+Kung Fu Master uses a **feature-first** layout: domain logic under `src/features`, routes under `src/pages`, shared UI under `src/components`.
 
 ```
-hku-robocon-2026-trackmaster/
+project/
 ├── public/
 │   ├── hku-robocon-logo-01.png   # Header / login branding
 │   ├── hku-robocon-logo-02.png   # Favicon
@@ -51,7 +51,7 @@ hku-robocon-2026-trackmaster/
 | Shared match id (both courts) | `matchId` — `KFQ-YYMMDD-NN` |
 | Database row id | `id` — `KFQ-260617-01__red` |
 | Court side | `CourtSide` — `"red"` \| `"blue"` |
-| Team display / summary filter | `team` — e.g. `"HKU - Virtus"` (`getSessionTeamName`) |
+| Team display / summary filter | `team` — e.g. `"Hong Kong - HKU"` (`getSessionTeamName`) |
 | Institution code (metadata) | `university` — e.g. `"HKU"` (`getSessionInstitution`) |
 | Owned recorder row | `controlledSession` |
 | Court on screen | `activeSession` |

@@ -1,6 +1,6 @@
-# HKU Robocon TrackMaster
+# Kung Fu Master
 
-Web app for **HKU Robocon 2026** live match recording, timing, and post-match analytics — built for **ABU Robocon 2026 Kung Fu Quest** rules.
+Web app for **ABU Robocon 2026** live match recording, timing, and post-match analytics — built for **Kung Fu Quest** rules.
 
 ## Features
 

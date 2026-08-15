@@ -160,7 +160,7 @@ export default function ForestLayoutsPage() {
                   <CourtSideToggle court={previewCourt} onChange={setPreviewCourt} />
                 </div>
                 <ForestMapFrame court={previewCourt} size="lg">
-                  <ForestMapWithR2Zones>
+                  <ForestMapWithR2Zones className="items-center">
                     <ForestMapGrid
                       blocks={previewBlocks}
                       court={previewCourt}

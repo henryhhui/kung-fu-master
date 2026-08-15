@@ -34,7 +34,7 @@ export function CourtSideToggle({
       role="group"
       aria-label="Court side"
     >
-      {(["red", "blue"] as const).map((side) => {
+      {(["blue", "red"] as const).map((side) => {
         const active = court === side;
         return (
           <button

@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { teamsForDropdown, clearTeamPayload, findTeam, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
+import { teamsForDropdown, clearTeamPayload, findTeam, formatTeamPickerLabel, formatTeamShortLabel, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import type { CourtSide, MatchSession } from "@/features/match/types";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
@@ -31,10 +31,7 @@ interface MatchScoreboardProps {
 }
 
 function shortTeamName(value?: string) {
-  if (!value?.trim()) return "TBD";
-  const team = findTeam(value);
-  if (!team) return value.split(" - ").pop() ?? value;
-  return team.label;
+  return formatTeamShortLabel(value);
 }
 
 function HostBadge({ side }: { side: CourtSide }) {
@@ -237,16 +234,6 @@ export function MatchScoreboard({
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-1.5">
         <ScoreCard
-          side="red"
-          isViewing={viewCourt === "red"}
-          isControlled={controlledCourt === "red"}
-          isHost={hostCourt === "red" && hostResolved}
-          teamValue={redTeamValue}
-          score={redSession?.totalPoints ?? 0}
-          kfmWinner={kfmWinner}
-          onClick={onSwitchCourt ? () => onSwitchCourt("red") : undefined}
-        />
-        <ScoreCard
           side="blue"
           isViewing={viewCourt === "blue"}
           isControlled={controlledCourt === "blue"}
@@ -255,6 +242,16 @@ export function MatchScoreboard({
           score={blueSession?.totalPoints ?? 0}
           kfmWinner={kfmWinner}
           onClick={onSwitchCourt ? () => onSwitchCourt("blue") : undefined}
+        />
+        <ScoreCard
+          side="red"
+          isViewing={viewCourt === "red"}
+          isControlled={controlledCourt === "red"}
+          isHost={hostCourt === "red" && hostResolved}
+          teamValue={redTeamValue}
+          score={redSession?.totalPoints ?? 0}
+          kfmWinner={kfmWinner}
+          onClick={onSwitchCourt ? () => onSwitchCourt("red") : undefined}
         />
       </div>
 
@@ -282,7 +279,7 @@ export function MatchScoreboard({
                   disabled={takenByOpponent}
                   className={cn("text-xs", takenByOpponent && "opacity-40")}
                 >
-                  {team.label}
+                  {formatTeamPickerLabel(team)}
                   {takenByOpponent ? " · other court" : ""}
                 </SelectItem>
               );

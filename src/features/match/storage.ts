@@ -6,6 +6,7 @@ import { SPEARHEAD_RACK_SIZE, DEFAULT_COURT } from "@/features/game-rules/gameCo
 import { getForestBlockHeight } from "@/features/game-rules/meihuaForest";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
+import { getSessionRecorderNames, normalizeRecorderNames } from "@/features/match/recorders";
 import type { ArenaTeam, CourtSide, ForestBlock, MatchSession, TimeEvent } from "@/features/match/types";
 import { createDefaultMatchTimerState, isMatchClockStarted, migrateMatchTimerState } from "@/features/match-timer/matchTimerState";
 
@@ -36,31 +37,16 @@ function normalizeArenaGrid(grid?: ArenaTeam[]): ArenaTeam[] {
   return grid?.length === 9 ? grid : (Array(9).fill(null) as ArenaTeam[]);
 }
 
-function parseRecorderField(value?: string | string[]): string[] {
-  if (Array.isArray(value)) return value.filter(Boolean).map(String);
-  if (!value || typeof value !== "string") return [];
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function formatRecorderField(recorders: string[]): string | undefined {
-  const unique = Array.from(new Set(recorders.map((name) => name.trim()).filter(Boolean)));
-  if (unique.length === 0) return undefined;
-  return unique.length === 1 ? unique[0] : unique.join(", ");
-}
-
-export function migrateSession(session: MatchSession): MatchSession {
-  const matchId = session.matchId ?? session.id.split("__")[0] ?? session.id;
-  const court = session.court ?? DEFAULT_COURT;
-  const focusTeam = session.team ?? session.university;
+export function migrateSession(session: MatchSession & { recorder?: string }): MatchSession {
+  const { recorder: _legacyRecorder, ...rest } = session;
+  const matchId = rest.matchId ?? rest.id.split("__")[0] ?? rest.id;
+  const court = rest.court ?? DEFAULT_COURT;
+  const focusTeam = rest.team ?? rest.university;
   const roster = focusTeam ? findTeam(focusTeam) : undefined;
-  const parsedRecorders = parseRecorderField(session.recorders ?? session.recorder);
-  const recorder = formatRecorderField(parsedRecorders) ?? session.recorder;
+  const parsedRecorders = getSessionRecorderNames(session);
 
   return {
-    ...session,
+    ...rest,
     matchId,
     court,
     team: focusTeam || undefined,
@@ -75,7 +61,6 @@ export function migrateSession(session: MatchSession): MatchSession {
     opponentScore: session.opponentScore ?? 0,
     matchTimer: migrateMatchTimerState(session.matchTimer, court),
     recorders: parsedRecorders,
-    recorder,
     mode: "match",
   };
 }
@@ -96,7 +81,6 @@ export function createSession(options: CreateSessionOptions): MatchSession {
   return migrateSession({
     id: buildRecorderRowId(matchId, court),
     matchId,
-    recorder,
     recorders: recorder ? [recorder] : [],
     court,
     mode: "match",
@@ -160,14 +144,7 @@ function mergeArenaGrid(local: ArenaTeam[], remote: ArenaTeam[]): ArenaTeam[] {
 export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession): MatchSession {
   const events = mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
-  const mergedRecorders = Array.from(
-    new Set([
-      ...local.recorders,
-      ...remote.recorders,
-      ...(local.recorder ? parseRecorderField(local.recorder) : []),
-      ...(remote.recorder ? parseRecorderField(remote.recorder) : []),
-    ].filter(Boolean) as string[]),
-  );
+  const mergedRecorders = normalizeRecorderNames(local.recorders, remote.recorders);
 
   return migrateSession({
     ...mergeSharedFields(local, shared),
@@ -184,7 +161,6 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
         ? remote.forestBlocks
         : local.forestBlocks,
     notes: remote.notes.length > local.notes.length ? remote.notes : local.notes,
-    recorder: formatRecorderField(mergedRecorders) ?? remote.recorder ?? local.recorder,
     team: remote.team ?? local.team,
     university: remote.university ?? local.university,
     robot1: remote.robot1 ?? local.robot1,
@@ -201,18 +177,10 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
  * Merge the opponent court row from realtime — per-court gear (spearheads, staff, forest) is authoritative on their row.
  */
 export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: MatchSession): MatchSession {
-  const recorders = Array.from(
-    new Set([
-      ...remote.recorders,
-      ...(remote.recorder ? parseRecorderField(remote.recorder) : []),
-    ].filter(Boolean) as string[]),
-  );
-
   return migrateSession({
     ...remote,
     tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid),
-    recorders,
-    recorder: formatRecorderField(recorders) ?? remote.recorder,
+    recorders: getSessionRecorderNames(remote),
     matchFinished: remote.matchFinished || _local.matchFinished,
   });
 }
@@ -320,7 +288,7 @@ export function shouldPersistSessionToCloud(
 ): boolean {
   if (isTouchedSession(session)) return true;
   if (sessionHasTeam(session)) return true;
-  if (session.recorders.length > 0 || session.recorder) return true;
+  if (session.recorders.length > 0) return true;
   const matchRows = allSessions.filter((entry) => entry.matchId === session.matchId);
   return matchRows.length <= 1;
 }

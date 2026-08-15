@@ -9,6 +9,7 @@ import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
 import type { CourtSide, MatchSession } from "@/features/match/types";
 import { COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT } from "@/features/game-rules/gameConstants";
+import { getSessionRecorderNames } from "@/features/match/recorders";
 import { getRecorderProfile } from "@/lib/recorderProfile";
 import { DEFAULT_MATCH_ID_HINT } from "@/features/match/ids";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,8 @@ export function DashboardHeader({
   const [joinCourt, setJoinCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [editingRecorder, setEditingRecorder] = useState(false);
   const [recorderDraft, setRecorderDraft] = useState("");
-  const recorder = getRecorderProfile()?.name ?? activeSession.recorder ?? "—";
+  const recorder =
+    getRecorderProfile()?.name ?? getSessionRecorderNames(activeSession)[0] ?? "—";
 
   useEffect(() => {
     if (!editingRecorder) {
@@ -90,8 +92,11 @@ export function DashboardHeader({
   return (
     <header className="glass-header relative">
       <div className="px-2 sm:px-3 py-2 flex items-center gap-2 min-w-0">
-        <a href={basePath} className="shrink-0">
-          <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-8 sm:h-9 w-auto" />
+        <a href={basePath} className="flex items-center gap-2 shrink-0 min-w-0">
+          <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-8 sm:h-9 w-auto shrink-0" />
+          <span className="font-bold text-sm text-foreground truncate hidden sm:inline">
+            HKU Robocon
+          </span>
         </a>
 
         <span className="font-mono text-[10px] sm:text-[11px] text-primary border border-primary/30 px-1.5 py-0.5 rounded truncate min-w-0">
@@ -150,7 +155,7 @@ export function DashboardHeader({
           )}
 
           <div className="flex items-center gap-0.5 shrink-0">
-            {(["red", "blue"] as const).map((side) => (
+            {(["blue", "red"] as const).map((side) => (
               <button
                 key={side}
                 type="button"
@@ -166,7 +171,7 @@ export function DashboardHeader({
                 }}
                 className={cn(
                   "relative text-[9px] px-2.5 py-1 border font-bold disabled:opacity-50",
-                  side === "red" ? "rounded-l" : "rounded-r",
+                  side === "blue" ? "rounded-l" : "rounded-r",
                   viewCourt === side
                     ? "text-white border-transparent"
                     : side === "red"
@@ -199,7 +204,7 @@ export function DashboardHeader({
 
           <form onSubmit={submitJoin} className="flex items-center gap-1 shrink-0 min-w-0">
             <div className="flex shrink-0 rounded border border-border/50 overflow-hidden h-7">
-              {(["red", "blue"] as const).map((side) => (
+              {(["blue", "red"] as const).map((side) => (
                 <button
                   key={side}
                   type="button"

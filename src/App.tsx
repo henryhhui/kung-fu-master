@@ -1,5 +1,5 @@
 /**
- * Application shell — client-side routing for the TrackMaster SPA.
+ * Application shell — client-side routing for the Kung Fu Master SPA.
  *
  * Routes:
  *   /         → live match dashboard
@@ -24,7 +24,7 @@ function AppRoutes() {
     <Suspense
       fallback={
         <div className="min-h-screen grid place-items-center text-sm text-muted-foreground">
-          Loading TrackMaster...
+          Loading Kung Fu Master...
         </div>
       }
     >
@@ -43,7 +43,7 @@ function AppRoutes() {
 }
 
 export default function App() {
-  // BASE_URL supports GitHub Pages sub-path deployment (e.g. /hku-robocon-2026-trackmaster/)
+  // BASE_URL supports GitHub Pages sub-path deployment (e.g. /kung-fu-master/)
   return (
     <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <TeamRobotNamesProvider>

@@ -1,5 +1,5 @@
 /**
- * Core domain types for HKU Robocon 2026 TrackMaster.
+ * Core domain types for Kung Fu Master (ABU Robocon 2026).
  */
 
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
@@ -31,7 +31,6 @@ export interface MatchSession {
   id: string;
   matchId: string;
   matchLabel?: string;
-  recorder?: string;
   court: CourtSide;
   mode: SessionMode;
   team?: string;

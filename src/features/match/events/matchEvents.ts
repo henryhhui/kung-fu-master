@@ -205,6 +205,15 @@ export function isOpponentArenaPokeEvent(type: string) {
   return /^Z3_(RED|BLUE)_POKE_(RED|BLUE)_/.test(type);
 }
 
+/** True when `attacker` is the poking side (excludes victim sibling copies of the same token). */
+export function isAttackerOpponentArenaPokeEvent(type: string, attacker: CourtSide) {
+  return type.startsWith(`Z3_${attacker.toUpperCase()}_POKE_`);
+}
+
+export function isFakeTouchEvent(type: string) {
+  return type.startsWith("Z2_FAKE_TOUCH");
+}
+
 export function isArenaKfsEntryEvent(type: string) {
   return type === MatchEvents.arenaKfsEntry;
 }

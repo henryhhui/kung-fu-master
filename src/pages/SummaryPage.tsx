@@ -6,10 +6,11 @@ import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
 import type { MatchSession } from "@/features/match/types";
-import { sessionHasTeam, teamsForDropdown, getSessionTeamName } from "@/features/game-rules/teamRoster";
+import { sessionHasTeam, teamsForDropdown, getSessionTeamName, PRIORITY_TEAM_VALUES, formatTeamPickerLabel, formatTeamPickerLabelFromValue } from "@/features/game-rules/teamRoster";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
+import { formatPairedRecorderSummary, getCourtRecorderNames, getSessionRecorderNames } from "@/features/match/recorders";
 import { isTouchedSession } from "@/features/match/storage";
 import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,7 @@ function readSummarySearch() {
 
 interface SessionRowProps {
   session: MatchSession;
+  sibling?: MatchSession;
   opponentTeam?: string;
   onLoad: () => void;
   onDelete: () => void;
@@ -81,6 +83,7 @@ interface SessionRowProps {
 
 function SessionRow({
   session,
+  sibling,
   opponentTeam,
   onLoad,
   onDelete,
@@ -91,6 +94,7 @@ function SessionRow({
   const { revision: rosterRevision } = useTeamRobotNames();
   const teamOptions = useMemo(() => teamsForDropdown(), [rosterRevision]);
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
+  const recorderNames = getCourtRecorderNames(session, sibling);
   const kfmResult = sessionMetrics.kungFuMasterWinner === session.court;
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
 
@@ -123,7 +127,7 @@ function SessionRow({
                       disabled={takenByOpponent}
                       className={`text-xs${takenByOpponent ? " opacity-40" : ""}`}
                     >
-                      {team.label}
+                      {formatTeamPickerLabel(team)}
                       {takenByOpponent ? " · other court" : ""}
                     </SelectItem>
                   );
@@ -131,15 +135,9 @@ function SessionRow({
               </SelectContent>
             </Select>
           </div>
-          {session.recorders.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {session.recorders.map((name) => (
-                <Badge key={name} variant="outline" className="text-[9px] font-normal">
-                  Rec: {name}
-                </Badge>
-              ))}
-            </div>
-          )}
+          <div className="text-[10px] text-muted-foreground truncate">
+            Recorder · {recorderNames.length > 0 ? recorderNames.join(" · ") : "—"}
+          </div>
         </div>
         <div className="text-right shrink-0">
           {sessionMetrics.kungFuMasterWinner && (
@@ -310,6 +308,7 @@ function MatchGroupCard({
   const isPaired = Boolean(group.red && group.blue && sessionHasTeam(group.red) && sessionHasTeam(group.blue));
   const redKfm = group.red ? detectKungFuMasterWin(group.red.tttGrid) === "red" : false;
   const blueKfm = group.blue ? detectKungFuMasterWin(group.blue.tttGrid) === "blue" : false;
+  const recorderLabel = formatPairedRecorderSummary(group.blue, group.red);
 
   return (
     <div
@@ -325,8 +324,9 @@ function MatchGroupCard({
         {expanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
         <div className="min-w-0">
           <div className="font-mono text-sm font-bold text-primary truncate">{group.label || group.matchId}</div>
-          <div className="text-[10px] text-muted-foreground font-mono sm:hidden">
-            {formatSessionDate(group.createdAt)}
+          <div className="text-[10px] text-muted-foreground truncate">
+            {recorderLabel || "Recorder · —"}
+            <span className="font-mono sm:hidden"> · {formatSessionDate(group.createdAt)}</span>
           </div>
         </div>
         {isPaired && (
@@ -335,14 +335,14 @@ function MatchGroupCard({
           </Badge>
         )}
         <div className="flex gap-1.5 shrink-0 ml-auto">
-          {group.red && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-red-500/10 text-red-600 border-red-500/20">
-              RED {redKfm ? "KFM" : group.red.totalPoints}
-            </span>
-          )}
           {group.blue && (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-blue-500/10 text-blue-600 border-blue-500/20">
               BLUE {blueKfm ? "KFM" : group.blue.totalPoints}
+            </span>
+          )}
+          {group.red && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-red-500/10 text-red-600 border-red-500/20">
+              RED {redKfm ? "KFM" : group.red.totalPoints}
             </span>
           )}
         </div>
@@ -354,27 +354,29 @@ function MatchGroupCard({
       {expanded && (
         <div className="border-t border-border/60 p-2 space-y-2 bg-muted/5">
           <div className={`grid gap-2 ${group.red && group.blue ? "lg:grid-cols-2" : "grid-cols-1"}`}>
-            {group.red && (
-              <SessionRow
-                session={group.red}
-                opponentTeam={group.blue?.team ?? group.blue?.university}
-                onLoad={() => onLoad(group.red!)}
-                onDelete={() => onDelete(group.red!.id)}
-                onTeamChange={(team) => onTeamChange(group.red!.id, team)}
-                onEventTimeChange={(eventId, matchTime) =>
-                  onEventTimeChange(group.red!.id, eventId, matchTime)
-                }
-              />
-            )}
             {group.blue && (
               <SessionRow
                 session={group.blue}
+                sibling={group.red}
                 opponentTeam={group.red?.team ?? group.red?.university}
                 onLoad={() => onLoad(group.blue!)}
                 onDelete={() => onDelete(group.blue!.id)}
                 onTeamChange={(team) => onTeamChange(group.blue!.id, team)}
                 onEventTimeChange={(eventId, matchTime) =>
                   onEventTimeChange(group.blue!.id, eventId, matchTime)
+                }
+              />
+            )}
+            {group.red && (
+              <SessionRow
+                session={group.red}
+                sibling={group.blue}
+                opponentTeam={group.blue?.team ?? group.blue?.university}
+                onLoad={() => onLoad(group.red!)}
+                onDelete={() => onDelete(group.red!.id)}
+                onTeamChange={(team) => onTeamChange(group.red!.id, team)}
+                onEventTimeChange={(eventId, matchTime) =>
+                  onEventTimeChange(group.red!.id, eventId, matchTime)
                 }
               />
             )}
@@ -434,10 +436,10 @@ export default function SummaryPage() {
       const team = getSessionTeamName(session);
       if (team) values.add(team);
     }
-    const hkuFirst = ["HKU - Virtus", "HKU - Sapientia"];
-    const ordered = hkuFirst.filter((team) => values.has(team));
+    const priority = new Set<string>(PRIORITY_TEAM_VALUES);
+    const ordered = PRIORITY_TEAM_VALUES.filter((team) => values.has(team));
     const rest = Array.from(values)
-      .filter((team) => !hkuFirst.includes(team))
+      .filter((team) => !priority.has(team))
       .sort((a, b) => a.localeCompare(b));
     return [...ordered, ...rest];
   }, [sessions]);
@@ -459,8 +461,7 @@ export default function SummaryPage() {
       const recorderMatches = (session: MatchSession | undefined) =>
         Boolean(
           session &&
-          ((session.recorder?.toUpperCase().includes(q) ?? false) ||
-            session.recorders.some((name) => name.toUpperCase().includes(q))),
+          getSessionRecorderNames(session).some((name) => name.toUpperCase().includes(q)),
         );
 
       return (
@@ -549,7 +550,7 @@ export default function SummaryPage() {
                   </SelectItem>
                   {teamOptions.map((team) => (
                     <SelectItem key={team} value={team} className="text-xs">
-                      {team}
+                      {formatTeamPickerLabelFromValue(team)}
                     </SelectItem>
                   ))}
                 </SelectContent>

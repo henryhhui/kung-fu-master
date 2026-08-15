@@ -48,6 +48,14 @@ export function pickGearForAssembly(
   return { staffIndex, spearheadIndex };
 }
 
+/** Staff slot to clear on opponent poke — never consume an assembly-locked staff. */
+export function pickStaffForOpponentPoke(
+  staffStates: boolean[],
+  lockedStaff: ReadonlySet<number>,
+): number {
+  return staffStates.findIndex((picked, index) => picked && !lockedStaff.has(index));
+}
+
 /** Staff/spearhead slots locked by weapon assembly. */
 export function getAssembledGearLocks(events: TimeEvent[]): {
   lockedStaff: ReadonlySet<number>;

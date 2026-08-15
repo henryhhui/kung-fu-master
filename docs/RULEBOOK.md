@@ -1,6 +1,6 @@
 # ABU Robocon 2026 — Kung Fu Quest rule alignment
 
-TrackMaster implements **ABU Robocon 2026 Rulebook V1.0** (Kung Fu Quest) for live recording and analytics. This document maps official rules to app behaviour.
+Kung Fu Master implements **ABU Robocon 2026 Rulebook V1.0** (Kung Fu Quest) for live recording and analytics. This document maps official rules to app behaviour.
 
 ## Game zones
 
@@ -89,7 +89,9 @@ App displays KFM badge and point totals; tie-break ordering is for reference onl
 These simplify field use and are **not** automatic referee enforcement:
 
 - Manual arena cell placement and poke (weapon disposal rules are operator responsibility)
+- Opponent poke consumes an unlocked held staff only (assembly-locked staff stay committed)
 - Manual forest collect / return — return gated by `zone2Forest.ts` inventory checks
+- Arena ramp entry (`Z3_KFS_ARENA_ENTRY`) is a separate +10 log from placement (operator must tap entry)
 - Optional 5s GO countdown before the 3-minute clock
 - Solo recorder can prep both courts; paired timer sync when **both teams** are selected
 - TBD opponent court stays local until team picked (`shouldPersistSessionToCloud`)

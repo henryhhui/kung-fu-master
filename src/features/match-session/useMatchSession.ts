@@ -33,6 +33,7 @@ import { isSupabaseEnabled, SUPABASE_TABLE } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabaseClient";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
+import { recordersForClaimedCourt, replaceRecorderName } from "@/features/match/recorders";
 import { getRecorderProfile, isRecorderVerified, saveRecorderProfile } from "@/lib/recorderProfile";
 import { getPersistedActiveSessionId, getPersistedControlledSessionId, getPersistedSessionRestoreId, persistActiveSessionId, persistControlledSessionId } from "@/lib/activeSessionStorage";
 import { resetMatchTimerState, endMatchClock } from "@/features/match-timer/matchTimerState";
@@ -161,7 +162,7 @@ function useMatchSessionState() {
     const siblingId = buildRecorderRowId(session.matchId, oppositeCourt(session.court));
     const sharedPatch = {
       ttt_grid: session.tttGrid,
-      is_finished: session.matchFinished,
+      match_finished: session.matchFinished,
       match_timer: session.matchTimer,
       opponent_score: session.totalPoints,
       updated_at: new Date().toISOString(),
@@ -208,7 +209,7 @@ function useMatchSessionState() {
     if (!isSupabaseEnabled()) return;
 
     const channel = supabase
-      .channel("trackmaster-match-sessions")
+      .channel("kung-fu-master-match-sessions")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: SUPABASE_TABLE },
@@ -483,11 +484,17 @@ function useMatchSessionState() {
       }
 
       if (existingLocal) {
-        const session = migrateSession(existingLocal);
+        const recorderName = recorder ?? getRecorderProfile()?.name;
+        const session = migrateSession({
+          ...existingLocal,
+          recorders: recordersForClaimedCourt(existingLocal, recorderName, siblingHint),
+        });
         activeSessionRef.current = session;
         setActiveSession(session);
         persistActiveSessionId(session.id);
+        setSessions((previous) => upsertSessionsList(previous, session));
         claimControlledSession(session);
+        void persistSessionRemote(session);
         return { ok: true as const, session };
       }
 
@@ -496,25 +503,14 @@ function useMatchSessionState() {
         const recorderName = recorder ?? getRecorderProfile()?.name;
         const session = migrateSession({
           ...mapped,
-          recorder: mapped.recorder ?? recorderName,
-          recorders: Array.from(
-            new Set([...(mapped.recorders ?? []), recorderName].filter(Boolean) as string[]),
-          ),
+          recorders: recordersForClaimedCourt(mapped, recorderName, siblingHint),
         });
         activeSessionRef.current = session;
         setActiveSession(session);
         persistActiveSessionId(session.id);
         setSessions((previous) => upsertSessionsList(previous, session));
         claimControlledSession(session);
-        if (
-          recorderName &&
-          !mapped.recorders?.includes(recorderName) &&
-          recorderName !== mapped.recorder
-        ) {
-          void persistSessionRemote(session);
-        } else if (!mapped.recorder && session.recorder) {
-          void persistSessionRemote(session);
-        }
+        void persistSessionRemote(session);
         return { ok: true as const, session };
       }
 
@@ -740,13 +736,12 @@ function useMatchSessionState() {
     (name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      saveRecorderProfile(trimmed);
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
+      const previous = getRecorderProfile()?.name;
+      saveRecorderProfile(trimmed);
       if (!current) return;
-      const recorders = Array.from(
-        new Set([...(current.recorders ?? []), trimmed].filter(Boolean) as string[]),
-      );
-      updateActiveSession({ ...current, recorder: trimmed, recorders });
+      const recorders = replaceRecorderName(current.recorders, previous, trimmed);
+      updateActiveSession({ ...current, recorders });
     },
     [updateActiveSession],
   );
@@ -784,7 +779,6 @@ function useMatchSessionState() {
         return { ok: false as const };
       }
 
-      const recorderName = getRecorderProfile()?.name ?? current.recorder;
       const targetId = buildRecorderRowId(current.matchId, court);
       let existingTarget = sessionsRef.current.find((session) => session.id === targetId);
 
@@ -820,7 +814,6 @@ function useMatchSessionState() {
 
         const target = createSession({
           court,
-          recorder: recorderName,
           matchId: current.matchId,
           existingSessions: sessionsRef.current,
           sharedTemplate: pickSharedFields(current),
@@ -856,7 +849,6 @@ function useMatchSessionState() {
 
       let target = migrateSession({
         ...mergeSharedFields(existingTarget, pickSharedFields(current)),
-        recorder: existingTarget.recorder || recorderName,
       });
 
       target = migrateSession({

@@ -14,6 +14,8 @@ import {
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { buildSessionGearSummary } from "@/features/match-analytics/sessionGearLabel";
 import { isWeaponAssemblyEvent } from "@/features/match/events/matchEvents";
+import { formatTeamLabel } from "@/features/game-rules/teamRoster";
+import { getCourtRecorderNames } from "@/features/match/recorders";
 import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutIdLink";
 import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
 
@@ -33,11 +35,15 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
     () =>
       sessions.map((session) => {
         const metrics = computeMatchSessionMetrics(session);
+        const sibling = sessions.find(
+          (entry) => entry.matchId === session.matchId && entry.court !== session.court,
+        );
         return {
           session,
           metrics,
           gear: buildSessionGearSummary(session),
           timings: computeKeyTimingRows(metrics),
+          recorderLabel: getCourtRecorderNames(session, sibling).join(", ") || "—",
         };
       }),
     [sessions],
@@ -90,13 +96,14 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
       </div>
 
       <div className="overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] max-w-full">
-        <table className="w-full min-w-[1120px] text-[10px] border-collapse">
+        <table className="w-full min-w-[1200px] text-[10px] border-collapse">
           <thead className="bg-muted/20 text-muted-foreground uppercase text-[8px] sm:text-[9px] tracking-wide">
             <tr>
               <th className="text-left px-2 py-2 whitespace-nowrap min-w-[88px]">Match</th>
               <th className="text-left px-2 py-2 whitespace-nowrap min-w-[72px]">Date</th>
               <th className="px-2 py-2 min-w-[44px]">Court</th>
-              <th className="text-left px-2 py-2 min-w-[80px] border-r border-border/40">Team</th>
+              <th className="text-left px-2 py-2 min-w-[80px]">Team</th>
+              <th className="text-left px-2 py-2 min-w-[88px] border-r border-border/40">Recorder</th>
               {KEY_TIMING_MILESTONES.map((def) => (
                 <th
                   key={def.id}
@@ -129,7 +136,7 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ session, metrics, gear, timings }) => (
+            {rows.map(({ session, metrics, gear, timings, recorderLabel }) => (
               <tr key={session.id} className="border-t border-border/50 hover:bg-muted/10 bg-card align-top">
                 <td className="px-2 py-2 font-mono">
                   {onOpenMatchHistory ? (
@@ -156,10 +163,16 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
                   {session.court}
                 </td>
                 <td
-                  className="px-2 py-2 max-w-[120px] whitespace-normal border-r border-border/30"
+                  className="px-2 py-2 max-w-[120px] whitespace-normal"
                   title={session.team ?? session.university}
                 >
-                  {session.team ?? session.university ?? "—"}
+                  {formatTeamLabel(session.team ?? session.university)}
+                </td>
+                <td
+                  className="px-2 py-2 max-w-[120px] whitespace-normal border-r border-border/30"
+                  title={recorderLabel}
+                >
+                  {recorderLabel}
                 </td>
                 {timings.map((row) => (
                   <td
@@ -191,6 +204,7 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
             <tr className="border-t-2 border-primary/25 bg-primary/5 font-semibold align-top">
               <td className="px-2 py-2 font-mono text-primary">Average</td>
               <td className="px-2 py-2 text-muted-foreground font-mono">n={sessions.length}</td>
+              <td className="px-2 py-2" />
               <td className="px-2 py-2" />
               <td className="px-2 py-2 border-r border-border/30" />
               {averages.map((avg) => (

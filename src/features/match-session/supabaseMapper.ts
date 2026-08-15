@@ -1,25 +1,39 @@
 /**
- * Maps between app MatchSession objects and Supabase table rows.
+ * Maps between app MatchSession objects and public.match_sessions rows.
+ * Column names are the snake_case of MatchSession fields (see supabase/setup-complete.sql).
  */
 
 import type { MatchSession } from "@/features/match/types";
 import { migrateSession } from "@/features/match/storage";
+import { getSessionRecorderNames } from "@/features/match/recorders";
 import { parseMatchIdFromRowId } from "@/features/match/ids";
 import { createDefaultMatchTimerState } from "@/features/match-timer/matchTimerState";
 
-function parseRecorderField(value?: unknown): string[] {
-  if (Array.isArray(value)) return value.filter(Boolean).map(String);
-  if (!value || typeof value !== "string") return [];
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function formatRecorderField(recorders: string[]): string | undefined {
-  const unique = Array.from(new Set(recorders.map((name) => name.trim()).filter(Boolean)));
-  if (unique.length === 0) return undefined;
-  return unique.length === 1 ? unique[0] : unique.join(", ");
+/** Postgres row for public.match_sessions. */
+export interface MatchSessionRow {
+  id: string;
+  match_id: string;
+  match_label: string | null;
+  recorders: string[];
+  court: MatchSession["court"];
+  mode: MatchSession["mode"];
+  team: string | null;
+  robot1: string | null;
+  robot2: string | null;
+  university: string | null;
+  opponent_team: string | null;
+  opponent_score: number;
+  events: MatchSession["events"];
+  notes: string;
+  total_points: number;
+  ttt_grid: MatchSession["tttGrid"];
+  forest_blocks: MatchSession["forestBlocks"];
+  staff_states: boolean[];
+  spearhead_states: boolean[];
+  match_finished: boolean;
+  match_timer: MatchSession["matchTimer"];
+  created_at: string;
+  updated_at: string;
 }
 
 export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
@@ -33,16 +47,18 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
 
   const sessionId = String(row.id);
   const matchId = String(row.match_id ?? row.matchId ?? parseMatchIdFromRowId(sessionId));
-  const recorderValue = row.recorder ?? row.recorder_name;
+  const recorders = getSessionRecorderNames({
+    recorders: row.recorders,
+    recorder: row.recorder ?? row.recorder_name,
+  });
 
   return migrateSession({
     id: sessionId,
     matchId,
     matchLabel: (row.match_label ?? row.matchLabel) as string | undefined,
-    recorder: typeof recorderValue === "string" ? recorderValue : undefined,
     court: (row.court ?? row.court_side ?? "red") as MatchSession["court"],
     mode: (row.mode ?? row.session_mode ?? "match") as MatchSession["mode"],
-    team: (row.team_name ?? row.team) as string | undefined,
+    team: (row.team ?? row.team_name) as string | undefined,
     robot1: row.robot1 as string | undefined,
     robot2: row.robot2 as string | undefined,
     university: row.university as string | undefined,
@@ -57,23 +73,21 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
       []) as MatchSession["forestBlocks"],
     staffStates: (row.staff_states ?? Array(4).fill(false)) as boolean[],
     spearheadStates: (row.spearhead_states ?? Array(6).fill(false)) as boolean[],
-    matchFinished: Boolean(row.is_finished ?? row.match_finished ?? false),
+    matchFinished: Boolean(row.match_finished ?? row.is_finished ?? false),
     matchTimer: (row.match_timer ?? row.matchTimer ?? createDefaultMatchTimerState("red")) as MatchSession["matchTimer"],
-    recorders: parseRecorderField(row.recorders ?? recorderValue),
+    recorders,
     createdAt,
   });
 }
 
-export function mapSessionToDbRow(session: MatchSession): Record<string, unknown> {
-  const recorder = formatRecorderField(session.recorders) ?? session.recorder ?? null;
+export function mapSessionToDbRow(session: MatchSession): MatchSessionRow {
   return {
     id: session.id,
     match_id: session.matchId,
     match_label: session.matchLabel ?? null,
-    recorder,
     court: session.court,
     mode: session.mode,
-    team_name: session.team ?? null,
+    team: session.team ?? null,
     robot1: session.robot1 ?? null,
     robot2: session.robot2 ?? null,
     university: session.university ?? null,
@@ -86,9 +100,9 @@ export function mapSessionToDbRow(session: MatchSession): Record<string, unknown
     forest_blocks: session.forestBlocks,
     staff_states: session.staffStates,
     spearhead_states: session.spearheadStates,
-    is_finished: session.matchFinished,
+    match_finished: session.matchFinished,
     match_timer: session.matchTimer,
-    recorders: session.recorders,
+    recorders: getSessionRecorderNames(session),
     created_at: new Date(session.createdAt).toISOString(),
     updated_at: new Date().toISOString(),
   };

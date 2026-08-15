@@ -1,6 +1,6 @@
 # UI guidelines
 
-Consistent patterns across TrackMaster pages.
+Consistent patterns across Kung Fu Master pages.
 
 ## Page shells
 

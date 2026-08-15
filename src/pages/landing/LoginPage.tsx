@@ -4,15 +4,7 @@
  */
 
 import { useState } from "react";
-import {
-  Eye,
-  EyeOff,
-  Hash,
-  KeyRound,
-  LogIn,
-  Plus,
-  User,
-} from "lucide-react";
+import { Eye, EyeOff, Hash, KeyRound, LogIn, Plus, User } from "lucide-react";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
@@ -124,13 +116,17 @@ export function LoginPage({
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,22rem)] gap-6 lg:gap-10 items-center">
           {/* Hero */}
           <section className="text-center lg:text-left space-y-4 lg:pr-4">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-primary/20 bg-primary/5 text-[10px] font-mono text-primary uppercase tracking-wider">
-              ABU Robocon 2026
-            </div>
+            <img
+              src={`${basePath}kung-fu-master.png`}
+              alt=""
+              className="mx-auto lg:mx-0 h-28 w-auto sm:h-36"
+            />
             <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-primary uppercase tracking-tight leading-[1.05]">
-              TrackMaster
+              Kung Fu Master
             </h1>
-            <p className="text-lg sm:text-xl font-semibold text-foreground/80">Kung Fu Quest</p>
+            <p className="text-lg sm:text-xl font-semibold text-foreground/80">
+              @HKU Robocon 2026
+            </p>
           </section>
 
           {/* Form card */}
@@ -186,31 +182,29 @@ export function LoginPage({
               </div>
 
               {!skipAccessCode && (
-              <div className="space-y-1.5">
-                <FieldLabel>Access code</FieldLabel>
-                <div className="relative">
-                  <KeyRound className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="glass-input w-full h-10 pl-8 pr-10 text-sm"
-                    placeholder="Team code"
-                    autoComplete="off"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded"
-                    aria-label={showPassword ? "Hide access code" : "Show access code"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                <div className="space-y-1.5">
+                  <FieldLabel>Access code</FieldLabel>
+                  <div className="relative">
+                    <KeyRound className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className="glass-input w-full h-10 pl-8 pr-10 text-sm"
+                      placeholder="Team code"
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded"
+                      aria-label={showPassword ? "Hide access code" : "Show access code"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
               )}
-
-              {intent === "new" && null}
 
               <div className="space-y-1.5">
                 <FieldLabel>Your court</FieldLabel>
@@ -232,8 +226,6 @@ export function LoginPage({
                   </div>
                 </div>
               )}
-
-              {intent === "join" && null}
 
               {error && (
                 <p className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-lg px-3 py-2">
@@ -261,7 +253,7 @@ export function LoginPage({
       </main>
 
       <footer className="shrink-0 py-3 text-center text-[10px] text-muted-foreground/60 font-mono">
-        TrackMaster · HKU Robocon 2026
+        Kung Fu Master
       </footer>
     </div>
   );
