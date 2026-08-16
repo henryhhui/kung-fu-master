@@ -23,6 +23,7 @@ Primary type: `MatchSession` (`src/features/match/types.ts`).
 | `forestBlocks` | Zone 2 setup + collection |
 | `staffStates`, `spearheadStates` | Zone 1 racks (**per court**) |
 | `matchTimer` | Prep, GO countdown, 3-min clock, host metadata |
+| `mode` | Logging context: `local` \| `practice` \| `international` (synced) |
 
 Rulebook mapping: [`docs/RULEBOOK.md`](RULEBOOK.md).
 

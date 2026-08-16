@@ -1,8 +1,8 @@
 /**
  * Meihua Forest (Zone 2) helpers — block geometry, colours, and scroll cycling.
  *
- * The forest is a 3×4 grid (12 blocks). During setup (before the timer starts),
- * scouts tap blocks to cycle scroll assignments: 3× R1, 4× R2, 1× fake.
+ * The forest is a 3×4 grid (12 blocks). During opponent KFS setup (1-minute setup),
+ * recorders tap blocks to cycle assignments: 3× R1 KFS, 4× R2 KFS, 1× Fake KFS.
  */
 
 import type { CourtSide, ScrollType } from "@/features/match/types";

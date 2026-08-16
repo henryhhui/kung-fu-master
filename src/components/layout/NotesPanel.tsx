@@ -1,14 +1,15 @@
 /**
- * Shared notes field — Field Notes / Team Notes styling app-wide.
+ * Shared notes field — notepad styling app-wide.
  */
 
 import type { TextareaHTMLAttributes } from "react";
 import { Panel } from "@/components/layout/Panel";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { UI } from "@/lib/uiCopy";
 
 /** Mono note typography — use on every notepad surface. */
-export const NOTES_FONT_CLASS = "font-mono text-xs leading-relaxed";
+export const NOTES_FONT_CLASS = "font-mono type-body leading-relaxed";
 
 export const NOTES_TEXTAREA_CLASS = cn(
   NOTES_FONT_CLASS,
@@ -64,7 +65,7 @@ function NotesBody({
         {value.trim() ? (
           <p className="whitespace-pre-wrap">{value}</p>
         ) : (
-          "No notes recorded."
+          UI.notesEmpty
         )}
       </div>
     );
@@ -114,7 +115,7 @@ export function NotesPanel({
     return (
       <section className={cn("flex flex-col min-h-0 h-full", className)}>
         <header className="shrink-0 px-0.5 pb-1.5">
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
+          <h3 className="type-heading text-muted-foreground/90">
             {title}
           </h3>
         </header>
@@ -127,7 +128,7 @@ export function NotesPanel({
 
   return (
     <Panel title={title} noPadding bodyClassName="p-0" className={className}>
-      <div className="border-t border-white/40 bg-white">{body}</div>
+      <div className="border-t border-border/50 bg-white">{body}</div>
     </Panel>
   );
 }

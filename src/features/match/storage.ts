@@ -7,8 +7,10 @@ import { getForestBlockHeight } from "@/features/game-rules/meihuaForest";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
 import { getSessionRecorderNames, normalizeRecorderNames } from "@/features/match/recorders";
-import type { ArenaTeam, CourtSide, ForestBlock, MatchSession, TimeEvent } from "@/features/match/types";
+import type { ArenaTeam, CourtSide, ForestBlock, LoggingMode, MatchSession, TimeEvent } from "@/features/match/types";
 import { createDefaultMatchTimerState, isMatchClockStarted, migrateMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { DEFAULT_LOGGING_MODE, normalizeLoggingMode } from "@/features/match/loggingMode";
+import { UI } from "@/lib/uiCopy";
 
 function createDefaultForestBlocks(): ForestBlock[] {
   return Array.from({ length: 12 }, (_, index) => ({
@@ -61,7 +63,7 @@ export function migrateSession(session: MatchSession & { recorder?: string }): M
     opponentScore: session.opponentScore ?? 0,
     matchTimer: migrateMatchTimerState(session.matchTimer, court),
     recorders: parsedRecorders,
-    mode: "match",
+    mode: normalizeLoggingMode(session.mode),
   };
 }
 
@@ -70,20 +72,24 @@ export interface CreateSessionOptions {
   existingSessions: MatchSession[];
   matchId?: string;
   recorder?: string;
-  sharedTemplate?: Pick<MatchSession, "tttGrid" | "matchFinished" | "matchTimer">;
+  mode?: LoggingMode;
+  sharedTemplate?: Pick<MatchSession, "tttGrid" | "matchFinished" | "matchTimer" | "mode">;
 }
 
 export function createSession(options: CreateSessionOptions): MatchSession {
   const { court, existingSessions, recorder, sharedTemplate } = options;
   const matchId =
     options.matchId ?? generateMatchId(existingSessions.map((session) => session.matchId));
+  const mode =
+    options.mode ??
+    (sharedTemplate?.mode ? normalizeLoggingMode(sharedTemplate.mode) : DEFAULT_LOGGING_MODE);
 
   return migrateSession({
     id: buildRecorderRowId(matchId, court),
     matchId,
     recorders: recorder ? [recorder] : [],
     court,
-    mode: "match",
+    mode,
     events: [],
     notes: "",
     totalPoints: 0,
@@ -97,7 +103,7 @@ export function createSession(options: CreateSessionOptions): MatchSession {
   });
 }
 
-export const SHARED_MATCH_FIELDS = ["tttGrid", "matchFinished", "matchTimer"] as const;
+export const SHARED_MATCH_FIELDS = ["tttGrid", "matchFinished", "matchTimer", "mode"] as const;
 export type SharedMatchFields = Pick<MatchSession, (typeof SHARED_MATCH_FIELDS)[number]>;
 
 export function pickSharedFields(session: MatchSession): SharedMatchFields {
@@ -105,6 +111,7 @@ export function pickSharedFields(session: MatchSession): SharedMatchFields {
     tttGrid: session.tttGrid,
     matchFinished: session.matchFinished,
     matchTimer: session.matchTimer,
+    mode: session.mode,
   };
 }
 
@@ -114,6 +121,7 @@ export function mergeSharedFields(session: MatchSession, shared: Partial<SharedM
     tttGrid: shared.tttGrid ?? session.tttGrid,
     matchFinished: shared.matchFinished ?? session.matchFinished,
     matchTimer: shared.matchTimer ?? session.matchTimer,
+    mode: shared.mode ?? session.mode,
   });
 }
 
@@ -218,7 +226,7 @@ export function isMatchClockActiveForMatch(
 
 /** Shown when a second recorder tries to claim the open court after match phase has begun. */
 export const MATCH_JOIN_CLOSED_MESSAGE =
-  "Match started or finished — opposite court is locked.";
+  UI.joinClosed;
 
 /** True once live match phase has begun or the 3-minute clock has run on this court row. */
 export function isMatchJoinClosed(session: MatchSession): boolean {

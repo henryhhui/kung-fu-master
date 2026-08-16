@@ -23,7 +23,7 @@ export function ArenaHistoryGrid({
   return (
     <div className={`inline-flex flex-col gap-0.5 ${className}`}>
       {showSideLabels && (
-        <div className="flex justify-between text-[6px] font-mono uppercase text-muted-foreground/50 px-0.5 leading-none">
+        <div className="flex justify-between type-mono-micro uppercase text-muted-foreground/50 px-0.5 leading-none">
           <span>{court === "blue" ? "IN" : "OUT"}</span>
           <span className="opacity-60">{court}</span>
           <span>{court === "blue" ? "OUT" : "IN"}</span>
@@ -36,7 +36,7 @@ export function ArenaHistoryGrid({
           return (
             <div
               key={cell.label}
-              className={`w-9 h-9 rounded-md border flex items-center justify-center text-[9px] font-mono font-bold
+              className={`w-9 h-9 rounded-md border flex items-center justify-center type-mono-micro font-bold
                 ${
                   occupant === "blue"
                     ? "bg-blue-500/15 border-blue-500/30 text-blue-600"

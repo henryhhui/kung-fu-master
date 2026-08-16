@@ -5,7 +5,12 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
-import type { MatchSession } from "@/features/match/types";
+import type { LoggingMode, MatchSession } from "@/features/match/types";
+import {
+  LOGGING_MODES,
+  LOGGING_MODE_LABELS,
+  normalizeLoggingMode,
+} from "@/features/match/loggingMode";
 import { sessionHasTeam, teamsForDropdown, getSessionTeamName, PRIORITY_TEAM_VALUES, formatTeamPickerLabel, formatTeamPickerLabelFromValue } from "@/features/game-rules/teamRoster";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
@@ -16,7 +21,11 @@ import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
 import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import { PageShell } from "@/components/layout/PageShell";
-import { ANALYTICS_PAGE_MAIN_CLASS } from "@/components/layout/pageLayout";
+import {
+  ANALYTICS_CARD_CLASS,
+  ANALYTICS_PAGE_MAIN_CLASS,
+  ANALYTICS_TOOLBAR_CLASS,
+} from "@/components/layout/pageLayout";
 import { NotesPanel } from "@/components/layout/NotesPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EventLog } from "@/components/match/EventLog";
@@ -37,6 +46,7 @@ import { LiveMatchInsights } from "@/features/summary/components/LiveMatchInsigh
 import { SpearheadRackStrip } from "@/features/summary/components/SpearheadRackStrip";
 import { ArenaHistoryGrid } from "@/features/summary/components/ArenaHistoryGrid";
 import { StatCard } from "@/features/summary/components/StatCard";
+import { UI } from "@/lib/uiCopy";
 import {
   Trash2,
   ChevronDown,
@@ -79,6 +89,7 @@ interface SessionRowProps {
   onDelete: () => void;
   onTeamChange: (teamValue: string) => void;
   onEventTimeChange: (eventId: string, matchTime: number) => void;
+  onNotesChange: (notes: string) => void;
 }
 
 function SessionRow({
@@ -89,30 +100,38 @@ function SessionRow({
   onDelete,
   onTeamChange,
   onEventTimeChange,
+  onNotesChange,
 }: SessionRowProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notesDraft, setNotesDraft] = useState(session.notes);
   const { revision: rosterRevision } = useTeamRobotNames();
   const teamOptions = useMemo(() => teamsForDropdown(), [rosterRevision]);
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const recorderNames = getCourtRecorderNames(session, sibling);
-  const kfmResult = sessionMetrics.kungFuMasterWinner === session.court;
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
 
+  useEffect(() => {
+    setNotesDraft(session.notes);
+  }, [session.id, session.notes]);
+
   return (
-    <div className="border rounded-xl border-border/70 bg-card p-3 space-y-3">
+    <div className={ANALYTICS_CARD_CLASS}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 stack-tight">
           <div className="flex items-center gap-2">
-            <span className={`text-[11px] font-bold uppercase ${courtColor}`}>{session.court}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{formatSessionDate(session.createdAt)}</span>
+            <span className={`type-label font-bold uppercase ${courtColor}`}>{session.court}</span>
+            <Badge variant="outline" className="type-micro shrink-0">
+              {LOGGING_MODE_LABELS[normalizeLoggingMode(session.mode)]}
+            </Badge>
+            <span className="font-mono type-caption text-muted-foreground">{formatSessionDate(session.createdAt)}</span>
           </div>
-          <div className="text-sm font-semibold truncate">
+          <div className="type-ui font-semibold truncate">
             <Select
               value={session.team ?? session.university ?? ""}
               onValueChange={onTeamChange}
             >
-              <SelectTrigger className="h-8 text-xs font-semibold glass-input border-white/55 max-w-full">
-                <SelectValue placeholder="Select team…" />
+              <SelectTrigger className="h-8 type-body font-semibold glass-input max-w-full">
+                <SelectValue placeholder={UI.selectTeam} />
               </SelectTrigger>
               <SelectContent>
                 {teamOptions.map((team) => {
@@ -125,7 +144,7 @@ function SessionRow({
                       key={team.value}
                       value={team.value}
                       disabled={takenByOpponent}
-                      className={`text-xs${takenByOpponent ? " opacity-40" : ""}`}
+                      className={`type-body${takenByOpponent ? " opacity-40" : ""}`}
                     >
                       {formatTeamPickerLabel(team)}
                       {takenByOpponent ? " · other court" : ""}
@@ -135,43 +154,43 @@ function SessionRow({
               </SelectContent>
             </Select>
           </div>
-          <div className="text-[10px] text-muted-foreground truncate">
+          <div className="type-caption text-muted-foreground truncate">
             Recorder · {recorderNames.length > 0 ? recorderNames.join(" · ") : "—"}
           </div>
         </div>
         <div className="text-right shrink-0">
-          {sessionMetrics.kungFuMasterWinner && (
-            <Badge variant="secondary" className="text-[9px] mb-1 gap-1">
+          {sessionMetrics.kungFuMasterWinner === session.court && (
+            <Badge variant="secondary" className="type-micro mb-1 gap-1">
               <Trophy className="h-3 w-3" />
               KFM
             </Badge>
           )}
-          <div className="text-xl font-black text-primary tabular-nums">
-            {kfmResult ? "KFM" : session.totalPoints}
+          <div className="type-display text-primary">
+            {session.totalPoints}
           </div>
-          <div className="text-[10px] text-muted-foreground">points</div>
+          <div className="type-caption text-muted-foreground">points</div>
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
+      <div className="stack-tight">
+        <div className="type-heading text-muted-foreground flex items-center gap-1.5">
           <Clock className="h-3.5 w-3.5" />
           Key timings
         </div>
         <KeyTimingStrip metrics={sessionMetrics} compact />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-section">
+        <div className="stack-tight min-w-0">
+          <div className="type-heading text-muted-foreground">
             Zone 1 · Spearhead rack
           </div>
           <SpearheadRackStrip states={session.spearheadStates} court={session.court} />
         </div>
 
-        <div className="space-y-1 min-w-0">
+        <div className="stack-tight min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
+            <div className="type-heading text-muted-foreground flex items-center gap-1.5">
               <Target className="h-3.5 w-3.5" />
               Zone 2 layout
             </div>
@@ -184,8 +203,8 @@ function SessionRow({
           />
         </div>
 
-        <div className="space-y-2 min-w-0">
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
+        <div className="stack-tight min-w-0">
+          <div className="type-heading text-muted-foreground flex items-center gap-1.5">
             <Target className="h-3.5 w-3.5" />
             Zone 3 arena
           </div>
@@ -194,8 +213,8 @@ function SessionRow({
 
       </div>
 
-      <div className="space-y-2">
-        <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold flex items-center gap-1.5">
+      <div className="stack-tight">
+        <div className="type-heading text-muted-foreground flex items-center gap-1.5">
           <Zap className="h-3.5 w-3.5" />
           Event log
         </div>
@@ -211,32 +230,39 @@ function SessionRow({
         </div>
       </div>
 
-      {session.notes.trim() && (
-        <NotesPanel title="Field Notes" value={session.notes} readOnly compact />
-      )}
+      <NotesPanel
+        title={UI.notesTitle}
+        value={notesDraft}
+        onChange={setNotesDraft}
+        onBlur={() => {
+          if (notesDraft !== session.notes) onNotesChange(notesDraft);
+        }}
+        placeholder={UI.notesPlaceholder}
+        compact
+      />
 
       <div className="flex gap-2 pt-1">
         <button
           type="button"
           onClick={onLoad}
-          className="h-8 px-4 text-xs rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium"
+          className="h-8 px-4 type-body rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium"
         >
           Load session
         </button>
         {confirmDelete ? (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-destructive">Delete this session?</span>
+            <span className="type-body text-destructive">{UI.deleteSession}</span>
             <button
               type="button"
               onClick={onDelete}
-              className="h-8 px-3 text-xs rounded-lg bg-destructive text-destructive-foreground"
+              className="h-8 px-3 type-body rounded-lg bg-destructive text-destructive-foreground"
             >
               Confirm
             </button>
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
-              className="h-8 px-3 text-xs rounded-lg border"
+              className="h-8 px-3 type-body rounded-lg border"
             >
               Cancel
             </button>
@@ -245,7 +271,7 @@ function SessionRow({
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="h-8 px-3 text-xs rounded-lg border text-muted-foreground hover:text-destructive flex items-center gap-1.5"
+            className="h-8 px-3 type-body rounded-lg border text-muted-foreground hover:text-destructive flex items-center gap-1.5"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -295,6 +321,7 @@ function MatchGroupCard({
   onDelete,
   onTeamChange,
   onEventTimeChange,
+  onNotesChange,
   defaultExpanded = false,
 }: {
   group: MatchGroup;
@@ -302,6 +329,7 @@ function MatchGroupCard({
   onDelete: (id: string) => void;
   onTeamChange: (sessionId: string, teamValue: string) => void;
   onEventTimeChange: (sessionId: string, eventId: string, matchTime: number) => void;
+  onNotesChange: (sessionId: string, notes: string) => void;
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -312,47 +340,49 @@ function MatchGroupCard({
 
   return (
     <div
-      className={`rounded-xl overflow-hidden border shadow-sm ${
+      className={`rounded-lg overflow-hidden border shadow-sm ${
         isPaired ? "border-primary/35 bg-primary/[0.03]" : "border-border/70 bg-card"
       }`}
     >
       <button
         type="button"
-        className="w-full flex items-center gap-2 px-3 py-3 hover:bg-muted/20 text-left"
+        className="w-full flex items-center gap-2 px-2.5 py-2.5 hover:bg-muted/20 text-left"
         onClick={() => setExpanded(!expanded)}
       >
         {expanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
         <div className="min-w-0">
-          <div className="font-mono text-sm font-bold text-primary truncate">{group.label || group.matchId}</div>
-          <div className="text-[10px] text-muted-foreground truncate">
+          <div className="font-mono type-ui font-bold text-primary truncate">{group.label || group.matchId}</div>
+          <div className="type-caption text-muted-foreground truncate">
             {recorderLabel || "Recorder · —"}
             <span className="font-mono sm:hidden"> · {formatSessionDate(group.createdAt)}</span>
           </div>
         </div>
         {isPaired && (
-          <Badge variant="secondary" className="text-[9px] h-5 shrink-0">
+          <Badge variant="secondary" className="type-micro h-5 shrink-0">
             Paired
           </Badge>
         )}
         <div className="flex gap-1.5 shrink-0 ml-auto">
           {group.blue && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-blue-500/10 text-blue-600 border-blue-500/20">
-              BLUE {blueKfm ? "KFM" : group.blue.totalPoints}
+            <span className="type-caption font-bold px-2 py-0.5 rounded-md border bg-blue-500/10 text-blue-600 border-blue-500/20">
+              BLUE {group.blue.totalPoints}
+              {blueKfm ? " · KFM" : ""}
             </span>
           )}
           {group.red && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-red-500/10 text-red-600 border-red-500/20">
-              RED {redKfm ? "KFM" : group.red.totalPoints}
+            <span className="type-caption font-bold px-2 py-0.5 rounded-md border bg-red-500/10 text-red-600 border-red-500/20">
+              RED {group.red.totalPoints}
+              {redKfm ? " · KFM" : ""}
             </span>
           )}
         </div>
-        <div className="text-[10px] text-muted-foreground font-mono shrink-0 hidden sm:block">
+        <div className="type-caption text-muted-foreground font-mono shrink-0 hidden sm:block">
           {formatSessionDate(group.createdAt)}
         </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-border/60 p-2 space-y-2 bg-muted/5">
+        <div className="border-t border-border/60 pad-panel stack-tight bg-muted/5">
           <div className={`grid gap-2 ${group.red && group.blue ? "lg:grid-cols-2" : "grid-cols-1"}`}>
             {group.blue && (
               <SessionRow
@@ -365,6 +395,7 @@ function MatchGroupCard({
                 onEventTimeChange={(eventId, matchTime) =>
                   onEventTimeChange(group.blue!.id, eventId, matchTime)
                 }
+                onNotesChange={(notes) => onNotesChange(group.blue!.id, notes)}
               />
             )}
             {group.red && (
@@ -378,6 +409,7 @@ function MatchGroupCard({
                 onEventTimeChange={(eventId, matchTime) =>
                   onEventTimeChange(group.red!.id, eventId, matchTime)
                 }
+                onNotesChange={(notes) => onNotesChange(group.red!.id, notes)}
               />
             )}
           </div>
@@ -389,18 +421,19 @@ function MatchGroupCard({
 
 const SECTION_LABELS: Record<SummarySection, string> = {
   overview: "Overview",
-  timing: "Timing table",
+  timing: "Timing",
   leaderboards: "Leaderboards",
-  history: "Match history",
+  history: "History",
 };
 
 export default function SummaryPage() {
-  const { sessions, activeSession, loadSession, deleteSession, syncStatus, syncHint, updateSessionTeam, updateSessionEventTime } =
+  const { sessions, activeSession, loadSession, deleteSession, syncStatus, syncHint, updateSessionTeam, updateSessionEventTime, updateSessionNotes } =
     useMatchSession();
   const [location, setLocation] = useLocation();
   const historyRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<SummarySection>("overview");
   const [teamFilter, setTeamFilter] = useState<string>("all");
+  const [modeFilter, setModeFilter] = useState<"all" | LoggingMode>("all");
   const [historySearch, setHistorySearch] = useState("");
   const [historyFocusMatchId, setHistoryFocusMatchId] = useState<string | null>(null);
 
@@ -448,9 +481,10 @@ export default function SummaryPage() {
     return sessions.filter((session) => {
       if (!isTouchedSession(session)) return false;
       if (teamFilter !== "all" && getSessionTeamName(session) !== teamFilter) return false;
+      if (modeFilter !== "all" && normalizeLoggingMode(session.mode) !== modeFilter) return false;
       return true;
     });
-  }, [sessions, teamFilter]);
+  }, [sessions, teamFilter, modeFilter]);
 
   const matchGroups = useMemo(() => buildMatchGroups(touchedSessions), [touchedSessions]);
 
@@ -512,28 +546,69 @@ export default function SummaryPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Match Summary"
+        title={UI.summary}
         icon={<BarChart2 className="h-5 w-5 text-primary shrink-0" />}
         backLabel="Dashboard"
         onBack={() => setLocation("/")}
         trailing={
           <>
-            <Badge variant="secondary" className="text-[10px] font-mono shrink-0 tabular-nums">
+            <Badge variant="secondary" className="type-mono-caption shrink-0 tabular-nums">
               {matchGroups.length} matches
             </Badge>
             <CloudSyncBadge status={syncStatus} hint={syncHint} />
           </>
         }
         toolbar={
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+            <button type="button" onClick={() => setLocation("/team-layouts")} className="btn-glass">
+              <Users className="h-3 w-3" />
+              <span>{UI.teamPlanner}</span>
+            </button>
+            <button type="button" onClick={() => setLocation("/forest-layouts")} className="btn-glass">
+              <Grid3x3 className="h-3 w-3" />
+              <span>{UI.zone2Catalog}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocation("/")}
+              className="btn-glass-primary"
+            >
+              {UI.goToDashboard}
+            </button>
+          </div>
+        }
+      />
+
+      <main className={ANALYTICS_PAGE_MAIN_CLASS}>
+        <div className={ANALYTICS_TOOLBAR_CLASS}>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
             <Select value={section} onValueChange={(v) => setSection(v as SummarySection)}>
-              <SelectTrigger className="h-7 text-[10px] w-full sm:w-44 glass-input border-white/55">
+              <SelectTrigger className="h-7 type-caption w-full sm:w-44 glass-input">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {(Object.keys(SECTION_LABELS) as SummarySection[]).map((key) => (
-                  <SelectItem key={key} value={key} className="text-xs">
+                  <SelectItem key={key} value={key} className="type-body">
                     {SECTION_LABELS[key]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={modeFilter}
+              onValueChange={(value) => setModeFilter(value as "all" | LoggingMode)}
+            >
+              <SelectTrigger className="h-7 type-caption w-full sm:w-40 glass-input">
+                <SelectValue placeholder={UI.modeFilter} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="type-body">
+                  {UI.allModes}
+                </SelectItem>
+                {LOGGING_MODES.map((mode) => (
+                  <SelectItem key={mode} value={mode} className="type-body">
+                    {LOGGING_MODE_LABELS[mode]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -541,68 +616,54 @@ export default function SummaryPage() {
 
             {teamOptions.length > 0 && (
               <Select value={teamFilter} onValueChange={setTeamFilter}>
-                <SelectTrigger className="h-7 text-[10px] w-full sm:w-48 glass-input border-white/55">
-                  <SelectValue placeholder="Team filter" />
+                <SelectTrigger className="h-7 type-caption w-full sm:w-48 glass-input">
+                  <SelectValue placeholder={UI.teamFilter} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="text-xs">
-                    All teams
+                  <SelectItem value="all" className="type-body">
+                    {UI.allTeams}
                   </SelectItem>
                   {teamOptions.map((team) => (
-                    <SelectItem key={team} value={team} className="text-xs">
+                    <SelectItem key={team} value={team} className="type-body">
                       {formatTeamPickerLabelFromValue(team)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             )}
-
-            <button type="button" onClick={() => setLocation("/team-layouts")} className="btn-glass">
-              <Users className="h-3 w-3" />
-              <span>Team Layout Planner</span>
-            </button>
-
-            <button type="button" onClick={() => setLocation("/forest-layouts")} className="btn-glass">
-              <Grid3x3 className="h-3 w-3" />
-              <span>Z2 Layout Catalog</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setLocation("/")}
-              className="btn-glass-primary sm:ml-auto"
-            >
-              New match
-            </button>
           </div>
-        }
-      />
+        </div>
 
-      <main className={ANALYTICS_PAGE_MAIN_CLASS}>
         {activeSession && section === "overview" && (
           <LiveMatchInsights session={activeSession} onOpenDashboard={() => setLocation("/")} />
         )}
 
         {touchedSessions.length === 0 ? (
-          <div className="text-center py-20 rounded-xl border border-dashed border-white/50 bg-white/25 backdrop-blur-md">
-            <BarChart2 className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
-            <p className="text-[11px] text-muted-foreground font-medium">No sessions yet</p>
-            <p className="text-[10px] text-muted-foreground/70 mt-1">Start a match on the dashboard to collect data.</p>
-            <button type="button" onClick={() => setLocation("/")} className="mt-4 btn-glass-primary px-4">
-              Go to dashboard
+          <div className="empty-state py-12">
+            <BarChart2 className="h-9 w-9 text-muted-foreground/40" />
+            <p className="empty-state-title">{UI.noSessionsTitle}</p>
+            <p className="empty-state-copy">
+              {UI.noSessionsCopy}
+            </p>
+            <button
+              type="button"
+              onClick={() => setLocation("/")}
+              className="btn-glass-primary mt-1 px-4"
+            >
+              {UI.goToDashboard}
             </button>
           </div>
         ) : (
           <>
             {section === "overview" && globalStats && (
-              <div className="space-y-5">
-                <section className="glass-panel p-4 sm:p-5 bg-gradient-to-br from-primary/[0.08] via-white/40 to-white/30">
-                  <div className="text-[10px] text-primary uppercase tracking-wider font-semibold flex items-center gap-2 mb-4">
+              <div className="stack-panel">
+                <section className="glass-panel pad-section bg-gradient-to-br from-primary/[0.08] via-white/40 to-white/30">
+                  <div className="type-heading text-primary flex items-center gap-2 mb-2.5">
                     <Trophy className="h-4 w-4" />
-                    Fleet overview — {touchedSessions.length} session
+                    {UI.fleetOverview} · {touchedSessions.length} session
                     {touchedSessions.length !== 1 ? "s" : ""}
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-section">
                     <StatCard
                       label="Fastest 1st weapon"
                       value={formatMatchTime(globalStats.fastestFirstWeaponTime ?? -1)}
@@ -652,21 +713,21 @@ export default function SummaryPage() {
             {section === "leaderboards" && <SummaryLeaderboards sessions={touchedSessions} />}
 
             {section === "history" && (
-              <div ref={historyRef} className="space-y-3">
-                <div className="rounded-xl border border-border/70 bg-card/70 backdrop-blur-sm p-3 space-y-2">
+              <div ref={historyRef} className="stack-section">
+                <div className={ANALYTICS_TOOLBAR_CLASS}>
                   <div className="relative max-w-md">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <input
                       type="search"
                       value={historySearch}
                       onChange={(e) => setHistorySearch(e.target.value)}
-                      placeholder="Search match ID, label, or recorder…"
-                      className="w-full h-9 pl-9 pr-3 text-sm border border-border/70 rounded-lg bg-background"
+                      placeholder={UI.searchMatches}
+                      className="w-full h-9 pl-9 pr-3 type-ui border border-border/70 rounded-lg bg-background"
                     />
                   </div>
                 </div>
                 {filteredMatchGroups.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">No matches found.</p>
+                  <p className="empty-state-copy text-center py-8">{UI.noMatches}</p>
                 ) : (
                   filteredMatchGroups.map((group) => (
                     <MatchGroupCard
@@ -683,6 +744,7 @@ export default function SummaryPage() {
                       onDelete={deleteSession}
                       onTeamChange={updateSessionTeam}
                       onEventTimeChange={updateSessionEventTime}
+                      onNotesChange={updateSessionNotes}
                     />
                   ))
                 )}

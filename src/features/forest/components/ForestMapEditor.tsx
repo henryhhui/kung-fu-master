@@ -36,7 +36,7 @@ export function ForestMapEditor({
 
   return (
     <div className="inline-flex flex-col gap-1">
-      <div className="flex justify-between text-[6px] font-mono uppercase text-muted-foreground/50 px-0.5">
+      <div className="flex justify-between type-mono-micro uppercase text-muted-foreground/50 px-0.5">
         <span>{sideLabels.left}</span>
         <span>{court}</span>
         <span>{sideLabels.right}</span>
@@ -73,7 +73,7 @@ export function ForestMapEditor({
           );
         })}
       </div>
-      <div className="flex gap-2 text-[9px] font-mono justify-center pt-1">
+      <div className="flex gap-2 type-mono-micro justify-center pt-1">
         <span className={court === "red" ? "text-red-600" : "text-cyan-600"}>R1 {r1Count}/3</span>
         <span className={court === "red" ? "text-amber-600" : "text-indigo-600"}>R2 {r2Count}/4</span>
         <span className="text-red-600">Fake {fakeCount}/1</span>

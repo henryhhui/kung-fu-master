@@ -15,13 +15,13 @@ export function ForestLayoutIdLink({ blocks, className = "" }: ForestLayoutIdLin
   const layoutId = resolveForestLayoutId(blocks);
 
   if (!layoutId) {
-    return <span className={`text-muted-foreground/50 font-mono text-[10px] ${className}`}>—</span>;
+    return <span className={`text-muted-foreground/50 font-mono type-caption ${className}`}>—</span>;
   }
 
   return (
     <Link
       href={`/forest-layouts?id=${layoutId}`}
-      className={`font-mono font-semibold text-[10px] text-primary hover:underline whitespace-nowrap ${className}`}
+      className={`font-mono font-semibold type-caption text-primary hover:underline whitespace-nowrap ${className}`}
       title="View layout in Zone 2 catalog"
     >
       {layoutId}

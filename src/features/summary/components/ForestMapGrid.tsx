@@ -41,7 +41,7 @@ export function ForestMapGrid({
   return (
     <div className="inline-flex flex-col gap-0.5">
       {showLabels && (
-        <div className="flex justify-between text-[6px] font-mono uppercase text-muted-foreground/50 px-0.5 leading-none">
+        <div className="flex justify-between type-mono-micro uppercase text-muted-foreground/50 px-0.5 leading-none">
           <span>{sideLabels.left}</span>
           <span className="opacity-60">{court}</span>
           <span>{sideLabels.right}</span>

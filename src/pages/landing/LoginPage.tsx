@@ -1,18 +1,20 @@
 /**
- * First-time recorder setup — name + access code once per device.
- * Start a new match or join by ID.
+ * Landing / login — left brand, right form; start or join a match.
  */
 
 import { useState } from "react";
 import { Eye, EyeOff, Hash, KeyRound, LogIn, Plus, User } from "lucide-react";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
+import { LoggingModeToggle } from "@/components/layout/LoggingModeToggle";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
 import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
-import type { CourtSide } from "@/features/match/types";
+import type { CourtSide, LoggingMode } from "@/features/match/types";
 import { DEFAULT_MATCH_ID_HINT, normalizeMatchIdInput } from "@/features/match/ids";
 import { getRecorderProfile, saveRecorderProfile } from "@/lib/recorderProfile";
+import { getLoggingModePreference, saveLoggingModePreference } from "@/lib/loggingModePreference";
 import { cn } from "@/lib/utils";
+import { UI } from "@/lib/uiCopy";
 
 const ACCESS_CODE = "m2m2m2m2";
 
@@ -29,12 +31,13 @@ export interface LoginPageProps {
     recorder: string;
     court: CourtSide;
     matchId?: string;
+    mode?: LoggingMode;
   }) => void | Promise<void>;
 }
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
+function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.ReactNode }) {
   return (
-    <label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
+    <label htmlFor={htmlFor} className="type-caption font-semibold text-muted-foreground">
       {children}
     </label>
   );
@@ -54,6 +57,7 @@ export function LoginPage({
   const [showPassword, setShowPassword] = useState(false);
   const [matchIdInput, setMatchIdInput] = useState("");
   const [court, setCourt] = useState<CourtSide>(DEFAULT_COURT);
+  const [loggingMode, setLoggingMode] = useState<LoggingMode>(() => getLoggingModePreference());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -62,11 +66,11 @@ export function LoginPage({
     setError("");
 
     if (!name.trim()) {
-      setError("Enter your recorder name.");
+      setError(UI.enterName);
       return;
     }
     if (!skipAccessCode && password !== ACCESS_CODE) {
-      setError("Incorrect access code.");
+      setError(UI.badAccessCode);
       return;
     }
 
@@ -74,13 +78,16 @@ export function LoginPage({
     if (intent === "join") {
       matchId = normalizeMatchIdInput(matchIdInput);
       if (!matchId) {
-        setError("Enter a valid match ID.");
+        setError(UI.enterMatchId);
         return;
       }
     }
 
     const recorder = name.trim();
     saveRecorderProfile(recorder);
+    if (intent === "new") {
+      saveLoggingModePreference(loggingMode);
+    }
     setBusy(true);
 
     try {
@@ -88,109 +95,117 @@ export function LoginPage({
         recorder,
         court,
         matchId,
+        mode: intent === "new" ? loggingMode : undefined,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start session.");
+      setError(err instanceof Error ? err.message : UI.couldNotStart);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen glass-surface flex flex-col">
-      <header className="shrink-0 px-4 py-3 flex items-center justify-between gap-3">
-        <a href={basePath} className="flex items-center gap-2.5 min-w-0">
+    <div className="login-frame glass-surface">
+      <header className="login-frame-header">
+        <a href={basePath} className="flex items-center gap-2 min-w-0" aria-label="HKU Robocon">
           <img
             src={`${basePath}hku-robocon-logo-01.png`}
-            alt="HKU Robocon"
-            className="h-9 w-auto shrink-0"
+            alt=""
+            className="login-header-logo"
           />
-          <span className="font-bold text-sm text-foreground truncate hidden sm:inline">
+          <span className="font-bold type-ui text-foreground truncate hidden sm:inline">
             HKU Robocon
           </span>
         </a>
         <CloudSyncBadge status={syncStatus} hint={syncHint} />
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-[1fr_minmax(0,22rem)] gap-6 lg:gap-10 items-center">
-          {/* Hero */}
-          <section className="text-center lg:text-left space-y-4 lg:pr-4">
+      <main className="login-frame-main">
+        <div className="login-frame-grid">
+          <section className="login-brand">
             <img
               src={`${basePath}kung-fu-master.png`}
               alt=""
-              className="mx-auto lg:mx-0 h-28 w-auto sm:h-36"
+              className="login-brand-art"
             />
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-primary uppercase tracking-tight leading-[1.05]">
-              Kung Fu Master
-            </h1>
-            <p className="text-lg sm:text-xl font-semibold text-foreground/80">
-              @HKU Robocon 2026
-            </p>
+            <div className="login-brand-copy">
+              <h1 className="type-hero text-primary login-brand-title">Kung Fu Master</h1>
+              <p className="type-hero-sub text-muted-foreground login-brand-sub">
+                @HKU Robocon 2026
+              </p>
+            </div>
           </section>
 
-          {/* Form card */}
-          <section className="glass-panel rounded-2xl overflow-hidden w-full max-w-sm mx-auto lg:max-w-none lg:mx-0">
+          <section className="login-form-shell glass-panel rounded-2xl">
             <div className="glass-panel-header">
-              <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
-                {skipAccessCode ? "Start or join a match" : "Recorder sign-in"}
+              <h2 className="type-caption font-semibold text-muted-foreground">
+                {skipAccessCode ? UI.startOrJoin : "Sign in"}
               </h2>
             </div>
 
-            <form onSubmit={(event) => void submit(event)} className="p-4 sm:p-5 space-y-4 bg-white/40">
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/35 border border-border/40">
+            <form
+              onSubmit={(event) => void submit(event)}
+              className="login-form bg-white/40"
+            >
+              <div
+                className="login-intent"
+                role="tablist"
+                aria-label={UI.startOrJoin}
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={intent === "new"}
                   onClick={() => setIntent("new")}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 text-[11px] font-semibold rounded-md transition-colors",
-                    intent === "new"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
+                    "login-intent-btn",
+                    intent === "new" && "login-intent-btn-active",
                   )}
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  New match
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  {UI.newMatch}
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={intent === "join"}
                   onClick={() => setIntent("join")}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 text-[11px] font-semibold rounded-md transition-colors",
-                    intent === "join"
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
+                    "login-intent-btn",
+                    intent === "join" && "login-intent-btn-active",
                   )}
                 >
-                  <Hash className="h-3.5 w-3.5" />
-                  Join by ID
+                  <Hash className="h-3.5 w-3.5 shrink-0" />
+                  {UI.joinById}
                 </button>
               </div>
 
-              <div className="space-y-1.5">
-                <FieldLabel>Recorder name</FieldLabel>
+              <div className="login-field">
+                <FieldLabel htmlFor="login-name">{UI.recorderName}</FieldLabel>
                 <div className="relative">
-                  <User className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
+                  <User className="login-field-icon" aria-hidden />
                   <input
+                    id="login-name"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    className="glass-input w-full h-10 pl-8 pr-3 text-sm"
-                    placeholder="Your name"
+                    className="glass-input login-input pl-8 pr-3 type-body"
+                    placeholder={UI.yourName}
                     autoComplete="name"
                   />
                 </div>
               </div>
 
               {!skipAccessCode && (
-                <div className="space-y-1.5">
-                  <FieldLabel>Access code</FieldLabel>
+                <div className="login-field">
+                  <FieldLabel htmlFor="login-code">Access code</FieldLabel>
                   <div className="relative">
-                    <KeyRound className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
+                    <KeyRound className="login-field-icon" aria-hidden />
                     <input
+                      id="login-code"
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      className="glass-input w-full h-10 pl-8 pr-10 text-sm"
+                      className="glass-input login-input pl-8 pr-10 type-body"
                       placeholder="Team code"
                       autoComplete="off"
                     />
@@ -206,20 +221,33 @@ export function LoginPage({
                 </div>
               )}
 
-              <div className="space-y-1.5">
+              <div className="login-field">
                 <FieldLabel>Your court</FieldLabel>
                 <CourtSideToggle court={court} onChange={setCourt} variant="pill" className="w-full" />
               </div>
 
+              {intent === "new" && (
+                <div className="login-field">
+                  <FieldLabel>{UI.loggingMode}</FieldLabel>
+                  <LoggingModeToggle
+                    value={loggingMode}
+                    onChange={setLoggingMode}
+                    className="w-full [&>button]:flex-1"
+                    aria-label={UI.loggingMode}
+                  />
+                </div>
+              )}
+
               {intent === "join" && (
-                <div className="space-y-1.5 pt-0.5 border-t border-border/40 animate-in fade-in duration-200">
-                  <FieldLabel>Match ID</FieldLabel>
+                <div className="login-field">
+                  <FieldLabel htmlFor="login-match-id">Match ID</FieldLabel>
                   <div className="relative">
-                    <Hash className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
+                    <Hash className="login-field-icon" aria-hidden />
                     <input
+                      id="login-match-id"
                       value={matchIdInput}
                       onChange={(event) => setMatchIdInput(event.target.value.toUpperCase())}
-                      className="glass-input w-full h-10 pl-8 pr-3 font-mono text-sm uppercase"
+                      className="glass-input login-input pl-8 pr-3 font-mono type-body uppercase"
                       placeholder={DEFAULT_MATCH_ID_HINT}
                       autoComplete="off"
                     />
@@ -227,34 +255,24 @@ export function LoginPage({
                 </div>
               )}
 
-              {error && (
-                <p className="text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-lg px-3 py-2">
-                  {error}
-                </p>
-              )}
+              {error && <p className="alert-banner">{error}</p>}
 
               {!isCloudEnabled && (
-                <p className="text-[10px] text-amber-800 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 leading-relaxed">
-                  Cloud database required — set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
-                </p>
+                <p className="alert-banner-warn">{UI.cloudRequired}</p>
               )}
 
               <button
                 type="submit"
                 disabled={busy || !isCloudEnabled}
-                className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 shadow-md shadow-primary/15 transition-colors"
+                className="login-submit"
               >
-                <LogIn className="h-4 w-4" />
+                <LogIn className="h-4 w-4 shrink-0" />
                 {busy ? "Starting…" : intent === "join" ? "Join match" : "Start match"}
               </button>
             </form>
           </section>
         </div>
       </main>
-
-      <footer className="shrink-0 py-3 text-center text-[10px] text-muted-foreground/60 font-mono">
-        Kung Fu Master
-      </footer>
     </div>
   );
 }

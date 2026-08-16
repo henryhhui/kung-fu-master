@@ -3,6 +3,9 @@
  */
 
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
+import type { LoggingMode } from "@/features/match/loggingMode";
+
+export type { LoggingMode } from "@/features/match/loggingMode";
 
 export type ArenaTeam = "blue" | "red" | null;
 export type ScrollType = "r1" | "r2" | "fake" | null;
@@ -23,8 +26,8 @@ export interface TimeEvent {
   points: number;
 }
 
-/** @deprecated Legacy values migrated to "match" on load. */
-export type SessionMode = "match" | "practice" | "scout";
+/** @deprecated Use LoggingMode. */
+export type SessionMode = LoggingMode;
 export type CourtSide = "red" | "blue";
 
 export interface MatchSession {
@@ -32,7 +35,8 @@ export interface MatchSession {
   matchId: string;
   matchLabel?: string;
   court: CourtSide;
-  mode: SessionMode;
+  /** Where this match data was logged (local / practice / international). */
+  mode: LoggingMode;
   team?: string;
   robot1?: string;
   robot2?: string;

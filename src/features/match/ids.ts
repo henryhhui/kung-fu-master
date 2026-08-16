@@ -1,12 +1,12 @@
 /**
- * Match ID helpers — Kung Fu Quest themed ids shared by both court recorders.
+ * Match ID helpers — Kung Fu Master themed ids shared by both court recorders.
  *
- * Format: `KFQ-YYMMDD-NN` (e.g. KFQ-260823-01)
- * - KFQ — ABU Robocon 2026 theme "Kung Fu Quest"
+ * Format: `KFM-YYMMDD-NN` (e.g. KFM-260823-01)
+ * - KFM — ABU Robocon 2026 theme "Kung Fu Master"
  * - YYMMDD — match day (local venue date) for daily uniqueness
  * - NN — sequence on that day (01, 02, …) when multiple runs share a field
  *
- * Per-court storage row: `KFQ-260823-01__red` | `__blue` (one recorder per court).
+ * Per-court storage row: `KFM-260823-01__red` | `__blue` (one recorder per court).
  * The match id itself is immutable — copy/share via clipboard only.
  */
 
@@ -15,9 +15,9 @@ import type { CourtSide } from "@/features/match/types";
 const ID_SEPARATOR = "__";
 
 /** Shown as placeholder in match ID join fields. */
-export const DEFAULT_MATCH_ID_HINT = "KFQ-260621";
+export const DEFAULT_MATCH_ID_HINT = "KFM-260823";
 
-/** Build row primary key: `KFQ-260611-01__red` */
+/** Build row primary key: `KFM-260611-01__red` */
 export function buildRecorderRowId(matchId: string, court: CourtSide): string {
   return `${matchId}${ID_SEPARATOR}${court}`;
 }
@@ -44,7 +44,7 @@ export function normalizeMatchIdInput(raw: string): string {
 }
 
 /**
- * Generate ids like `KFQ-260611-01` (theme + YYMMDD + daily sequence).
+ * Generate ids like `KFM-260611-01` (theme + YYMMDD + daily sequence).
  */
 export function generateMatchId(existingIds: Iterable<string>): string {
   const used = new Set(existingIds);
@@ -56,10 +56,10 @@ export function generateMatchId(existingIds: Iterable<string>): string {
   ].join("");
 
   let sequence = 1;
-  let candidate = `KFQ-${datePart}-${sequence.toString().padStart(2, "0")}`;
+  let candidate = `KFM-${datePart}-${sequence.toString().padStart(2, "0")}`;
   while (used.has(candidate)) {
     sequence += 1;
-    candidate = `KFQ-${datePart}-${sequence.toString().padStart(2, "0")}`;
+    candidate = `KFM-${datePart}-${sequence.toString().padStart(2, "0")}`;
   }
   return candidate;
 }

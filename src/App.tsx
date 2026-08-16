@@ -11,6 +11,7 @@
 
 import { lazy, Suspense } from "react";
 import { Switch, Route, Redirect, Router as WouterRouter } from "wouter";
+import { LoadingState } from "@/components/layout/LoadingState";
 import { TeamRobotNamesProvider } from "@/features/team-roster/TeamRobotNamesProvider";
 import { MatchSessionProvider } from "@/features/match-session/useMatchSession";
 
@@ -21,13 +22,7 @@ const TeamLayoutsPage = lazy(() => import("@/pages/TeamLayoutsPage"));
 
 function AppRoutes() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen grid place-items-center text-sm text-muted-foreground">
-          Loading Kung Fu Master...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingState message="Loading…" showLogo basePath={import.meta.env.BASE_URL} />}>
       <Switch>
         <Route path="/" component={DashboardPage} />
         <Route path="/summary" component={SummaryPage} />

@@ -12,6 +12,7 @@ import type { MatchSession } from "@/features/match/types";
 import { Badge } from "@/components/ui/badge";
 import { formatTeamLabel, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { formatRecorderDisplay } from "@/features/match/recorders";
+import { UI } from "@/lib/uiCopy";
 
 interface LiveMatchInsightsProps {
   session: MatchSession;
@@ -22,13 +23,13 @@ export function LiveMatchInsights({ session, onOpenDashboard }: LiveMatchInsight
   const metrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const teamLabel = sessionHasTeam(session)
     ? formatTeamLabel(session.team ?? session.university)
-    : "No team";
+    : UI.noTeam;
 
   return (
     <Panel
-      title="Current Match"
+      title={UI.liveMatch}
       badge={
-        <Badge variant="outline" className="text-[9px] font-mono gap-1 border-emerald-500/30 text-emerald-700">
+        <Badge variant="outline" className="type-mono-micro gap-1 border-emerald-500/30 text-emerald-700">
           <Radio className="h-3 w-3" />
           Live
         </Badge>
@@ -38,46 +39,48 @@ export function LiveMatchInsights({ session, onOpenDashboard }: LiveMatchInsight
           <button
             type="button"
             onClick={onOpenDashboard}
-            className="text-[10px] font-medium text-primary hover:underline"
+            className="type-caption font-medium text-primary hover:underline"
           >
-            Open dashboard
+            {UI.goToDashboard}
           </button>
         ) : undefined
       }
       className="border-primary/25 bg-gradient-to-br from-primary/[0.04] to-transparent"
     >
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="stack-section">
+        <div className="flex flex-wrap items-center gap-2 type-body">
           <span className="font-mono font-bold text-primary">{session.matchId}</span>
           <span
-            className={`font-bold uppercase text-[10px] px-1.5 py-0.5 rounded ${
+            className={`font-bold uppercase type-caption px-1.5 py-0.5 rounded ${
               session.court === "red" ? "bg-red-500/10 text-red-600" : "bg-blue-500/10 text-blue-600"
             }`}
           >
             {session.court}
           </span>
           <span className="text-muted-foreground truncate">
-            {sessionHasTeam(session) ? teamLabel : "Team not set"}
+            {sessionHasTeam(session) ? teamLabel : UI.noTeam}
           </span>
           <span className="text-muted-foreground truncate">
             Recorder · {formatRecorderDisplay(session)}
           </span>
-          <span className="ml-auto font-mono font-black text-primary tabular-nums">
-            {metrics.kungFuMasterWinner === session.court ? "KFM" : `${session.totalPoints} pts`}
+          <span className="ml-auto type-ui font-mono font-extrabold text-primary tabular-nums">
+            {metrics.kungFuMasterWinner === session.court
+              ? `KFM · ${session.totalPoints} pts`
+              : `${session.totalPoints} pts`}
           </span>
         </div>
 
         <KeyTimingStrip metrics={metrics} />
 
         <div className="rounded-lg border border-border/60 overflow-hidden max-h-48">
-          <div className="px-3 py-1.5 border-b border-border/50 bg-muted/20 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="px-3 py-1.5 border-b border-border/50 bg-muted/20 type-heading text-muted-foreground">
             Event log
           </div>
           <EventLog
             events={session.events}
             compact
             autoScroll={false}
-            emptyMessage="Key timings appear as events are logged"
+            emptyMessage={UI.noEvents}
             className="max-h-36"
           />
         </div>

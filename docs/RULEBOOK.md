@@ -29,7 +29,7 @@ Kung Fu Master implements **ABU Robocon 2026 Rulebook V1.0** (Kung Fu Quest) for
 | §6.3.1 Bottom row (R1) | +30 per KFS | `Z3_{RED\|BLUE}_A1` … `C1` |
 | §6.3.2 Middle row (R2) | +40 per KFS | `Z3_*_A2` … `C2` |
 | §6.3.3 Top row (R2 placed) | +80 per KFS | `Z3_*_A3` … `C3` |
-| §5.1 Kung Fu Master win | Absolute victory | `KFM_WIN_{RED\|BLUE}` — UI shows **KFM** |
+| §5.1 Kung Fu Master win | Absolute victory | `KFM_WIN_{RED\|BLUE}` — UI shows **KFM** badge + stored point total |
 
 TTT placement points are logged live; rulebook §6.3.4 counts them after the game — the app total reflects logged events.
 
@@ -45,13 +45,13 @@ A1 B1 C1
 
 Implemented in `KUNG_FU_MASTER_LINES` (`gameConstants.ts`) and `detectKungFuMasterWin()`.
 
-## Zone 2 forest layout (§4.4, setup)
+## Zone 2 forest layout (§3.3 / §4.1 setup)
 
 Per rulebook quotas enforced in `forestLayoutCatalog.ts`:
 
-- 3× R1 KFS on R1 pathway blocks only
-- 4× R2 KFS on forest blocks (adjacent pickup for R2 in live play)
-- 1× Fake KFS (not on R2 entrance blocks 1–3)
+- 3× R1 KFS on pathway blocks only (not interior 5 or 8)
+- 4× R2 KFS on vacant forest blocks
+- 1× Fake KFS (not on entrance blocks 1–3)
 
 Catalog: 57,960 valid layouts (`Z2-00001` … `Z2-57960`).
 

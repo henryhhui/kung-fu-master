@@ -36,7 +36,7 @@ export function KfsLegend({ court, blocks, className, variant = "inline" }: KfsL
             key={kind}
             className={cn(
               getKfsBadgeClass(court, kind),
-              "text-[8px] px-1 py-0 h-5 font-mono",
+              "type-micro px-1 py-0 h-5 font-mono",
             )}
           >
             {label.replace(" KFS", "")}
@@ -50,7 +50,7 @@ export function KfsLegend({ court, blocks, className, variant = "inline" }: KfsL
   return (
     <div
       className={cn(
-        "flex flex-wrap justify-center gap-x-3 gap-y-1 text-[8px] font-mono text-muted-foreground",
+        "flex flex-wrap justify-center gap-x-3 gap-y-1 type-mono-micro text-muted-foreground",
         className,
       )}
     >

@@ -8,6 +8,7 @@ import { migrateSession } from "@/features/match/storage";
 import { getSessionRecorderNames } from "@/features/match/recorders";
 import { parseMatchIdFromRowId } from "@/features/match/ids";
 import { createDefaultMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { normalizeLoggingMode } from "@/features/match/loggingMode";
 
 /** Postgres row for public.match_sessions. */
 export interface MatchSessionRow {
@@ -57,7 +58,7 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
     matchId,
     matchLabel: (row.match_label ?? row.matchLabel) as string | undefined,
     court: (row.court ?? row.court_side ?? "red") as MatchSession["court"],
-    mode: (row.mode ?? row.session_mode ?? "match") as MatchSession["mode"],
+    mode: normalizeLoggingMode(row.mode ?? row.session_mode),
     team: (row.team ?? row.team_name) as string | undefined,
     robot1: row.robot1 as string | undefined,
     robot2: row.robot2 as string | undefined,

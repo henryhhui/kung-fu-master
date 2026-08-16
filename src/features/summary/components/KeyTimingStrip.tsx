@@ -11,6 +11,7 @@ import {
 } from "@/features/match-analytics/keyTimings";
 import type { MatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { formatMatchTime } from "@/lib/matchTimeFormat";
+import { UI } from "@/lib/uiCopy";
 
 interface KeyTimingStripProps {
   metrics: MatchSessionMetrics;
@@ -49,14 +50,14 @@ function TimingChip({
         value === null ? "opacity-40" : ""
       } ${compact ? "min-w-[72px]" : "min-w-[88px]"}`}
     >
-      <div className="text-[7px] uppercase tracking-wide font-mono opacity-70 truncate">
+      <div className="type-micro uppercase tracking-wide font-mono opacity-70 truncate">
         {row.definition.shortLabel}
       </div>
-      <div className={`font-mono font-bold tabular-nums ${compact ? "text-[10px]" : "text-[11px]"}`}>
+      <div className={`font-mono font-bold tabular-nums ${compact ? "type-caption" : "type-label"}`}>
         {value === null ? "—" : formatMatchTime(value)}
       </div>
       {mode === "interval" && row.absolute !== null && (
-        <div className="text-[6px] font-mono opacity-50 tabular-nums">
+        <div className="type-mono-micro opacity-50 tabular-nums">
           @ {formatMatchTime(row.absolute)}
         </div>
       )}
@@ -72,25 +73,25 @@ export function KeyTimingStrip({ metrics, compact = false, className = "" }: Key
 
   if (hitCount === 0) {
     return (
-      <div className={`rounded-xl border border-dashed border-border/60 bg-muted/10 px-3 py-4 ${className}`}>
-        <p className="text-xs text-muted-foreground text-center leading-relaxed">
-          Key timings appear as events are logged
+      <div className={`rounded-lg border border-dashed border-border/70 bg-muted/10 px-2.5 py-3 ${className}`}>
+        <p className="type-body text-muted-foreground text-center leading-relaxed">
+          {UI.noTimings}
         </p>
       </div>
     );
   }
 
   return (
-    <div className={`rounded-xl border border-border/70 bg-card overflow-hidden shadow-sm ${className}`}>
+    <div className={`rounded-lg border border-border/70 bg-card overflow-hidden shadow-sm ${className}`}>
       <button
         type="button"
         onClick={toggleMode}
-        className="w-full flex items-center justify-between gap-2 px-3 py-2 border-b border-border/50 bg-muted/30 hover:bg-muted/40 transition-colors"
+        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 border-b border-border/50 bg-muted/30 hover:bg-muted/40 transition-colors"
       >
-        <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">
+        <span className="type-heading text-muted-foreground">
           Key timings
         </span>
-        <span className="flex items-center gap-1.5 text-[10px] font-mono font-semibold text-primary">
+        <span className="flex items-center gap-1.5 type-mono-caption font-semibold text-primary">
           {mode === "absolute" ? (
             <>
               <Clock className="h-3 w-3" /> Match 0–3:00
@@ -115,7 +116,7 @@ export function KeyTimingStrip({ metrics, compact = false, className = "" }: Key
         ))}
       </div>
 
-      <p className="px-2 pb-1.5 text-[7px] text-muted-foreground/70 font-mono">
+      <p className="px-2 pb-1.5 type-micro text-muted-foreground/70 font-mono">
         Tap strip to toggle match clock ↔ stage Δ (Z2 KFS + Z3 rows use collection order)
       </p>
     </div>

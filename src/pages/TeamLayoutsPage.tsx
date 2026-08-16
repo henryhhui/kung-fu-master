@@ -17,7 +17,7 @@ import {
 import { PageShell } from "@/components/layout/PageShell";
 import { ANALYTICS_PAGE_MAIN_CLASS } from "@/components/layout/pageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { findTeam, teamsForDropdown } from "@/features/game-rules/teamRoster";
+import { findTeam, formatTeamPickerLabel, teamsForDropdown } from "@/features/game-rules/teamRoster";
 import { DEFAULT_COURT, courtBadgeClass } from "@/features/game-rules/gameConstants";
 import {
   createEmptyForestBlocks,
@@ -35,6 +35,8 @@ import { TeamRobotFields } from "@/features/team-roster/TeamRobotFields";
 import type { TeamForestLayout } from "@/features/team-layouts/types";
 import { Badge } from "@/components/ui/badge";
 import { NotesPanel } from "@/components/layout/NotesPanel";
+import { LoadingState } from "@/components/layout/LoadingState";
+import { UI } from "@/lib/uiCopy";
 
 
 interface LayoutCardProps {
@@ -48,10 +50,10 @@ interface LayoutCardProps {
 function LayoutCard({ layout, onPreview, onEdit, onSwapCourt, onDelete }: LayoutCardProps) {
   return (
     <article className="glass-card shrink-0 w-[156px] sm:w-[176px] hover:shadow-md transition-shadow flex flex-col">
-      <div className="px-2.5 pt-2.5 pb-2 flex items-start justify-between gap-1 border-b border-white/40 bg-white/25">
+      <div className="px-2.5 pt-2.5 pb-2 flex items-start justify-between gap-1 border-b border-border/50 bg-white/25">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[10px] font-semibold truncate leading-tight">{layout.label}</h3>
-          <Badge variant="outline" className={`text-[8px] uppercase mt-1 h-4 px-1 ${courtBadgeClass(layout.court)}`}>
+          <h3 className="type-caption font-semibold truncate leading-tight">{layout.label}</h3>
+          <Badge variant="outline" className={`type-micro uppercase mt-1 h-4 px-1 ${courtBadgeClass(layout.court)}`}>
             {layout.court}
           </Badge>
         </div>
@@ -75,12 +77,12 @@ function LayoutCard({ layout, onPreview, onEdit, onSwapCourt, onDelete }: Layout
         {layout.catalogLayoutId ? (
           <Link
             href={`/forest-layouts?id=${layout.catalogLayoutId}`}
-            className="block text-[9px] font-mono text-primary hover:underline truncate text-center"
+            className="block type-mono-micro text-primary hover:underline truncate text-center"
           >
             {layout.catalogLayoutId}
           </Link>
         ) : (
-          <p className="text-[9px] text-muted-foreground text-center">Catalog ID pending</p>
+          <p className="type-micro text-muted-foreground text-center">Catalog ID pending</p>
         )}
 
         <div className="flex gap-1">
@@ -212,14 +214,14 @@ export default function TeamLayoutsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Team Forest Planner"
+        title={UI.teamPlanner}
         icon={<Users className="h-5 w-5 text-primary shrink-0" />}
         backHref="/summary"
         backLabel="Summary"
         trailing={
           !isCloudEnabled ? (
-            <Badge variant="outline" className="text-[9px] shrink-0">
-              Cloud offline
+            <Badge variant="outline" className="type-micro shrink-0">
+              {UI.cloudOffline}
             </Badge>
           ) : undefined
         }
@@ -227,26 +229,26 @@ export default function TeamLayoutsPage() {
 
       <main className={ANALYTICS_PAGE_MAIN_CLASS}>
         {error && (
-          <div className="text-[10px] text-destructive border border-destructive/30 rounded-lg p-3 bg-destructive/5 backdrop-blur-sm">
-            {error}
-          </div>
+          <div className="alert-banner">{error}</div>
         )}
 
         {loading ? (
-          <p className="text-[10px] text-muted-foreground text-center py-16">Loading team layouts…</p>
+          <LoadingState inline message={UI.loading} />
         ) : (
-          <div className="space-y-3">
+          <div className="stack-section">
             {teams.map((team) => {
               const teamLayouts = layoutsByTeam.get(team.value) ?? [];
 
               return (
                 <section key={team.value} className="glass-panel overflow-hidden">
-                  <div className="grid grid-cols-1 md:grid-cols-[1fr_17rem] gap-3 px-3 sm:px-4 py-3 border-b border-white/40 bg-white/25">
-                    <div className="min-w-0 space-y-2">
-                      <h2 className="text-[11px] font-semibold leading-tight truncate">{team.label}</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-[1fr_17rem] gap-section px-2.5 sm:px-3 py-2.5 border-b border-border/50 bg-white/25">
+                    <div className="min-w-0 stack-tight">
+                      <h2 className="type-label font-semibold leading-tight truncate">
+                        {formatTeamPickerLabel(team)}
+                      </h2>
                       <TeamRobotFields teamValue={team.value} compact />
                       <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="text-[10px] font-mono tabular-nums shrink-0">
+                        <Badge variant="secondary" className="type-mono-caption tabular-nums shrink-0">
                           {teamLayouts.length} layout{teamLayouts.length !== 1 ? "s" : ""}
                         </Badge>
                         <button type="button" onClick={() => startNewLayout(team.value)} className="btn-glass-primary">
@@ -255,9 +257,9 @@ export default function TeamLayoutsPage() {
                         </button>
                       </div>
                     </div>
-                    <div className="md:border-l md:border-white/40 md:pl-3">
+                    <div className="md:border-l md:border-border/50 md:pl-3">
                       <NotesPanel
-                        title="Team Notes"
+                        title={UI.notesTitle}
                         embedded
                         compact
                         value={draftNotes[team.value] ?? ""}
@@ -265,25 +267,25 @@ export default function TeamLayoutsPage() {
                           setDraftNotes((prev) => ({ ...prev, [team.value]: value }))
                         }
                         onBlur={() => void saveTeamNote(team.value, draftNotes[team.value] ?? "")}
-                        placeholder="Strategy, strengths, reminders"
+                        placeholder={UI.notesPlaceholder}
                         className="h-full"
                       />
                     </div>
                   </div>
 
                   {teamLayouts.length === 0 ? (
-                    <div className="px-4 py-8 text-center">
-                      <p className="text-[10px] text-muted-foreground">No layouts saved yet.</p>
+                    <div className="empty-state min-h-[8rem] border-0 bg-transparent backdrop-blur-none py-8">
+                      <p className="empty-state-copy">{UI.noLayouts}</p>
                       <button
                         type="button"
                         onClick={() => startNewLayout(team.value)}
-                        className="mt-2 text-[10px] text-primary hover:underline"
+                        className="mt-1 type-body text-primary hover:underline"
                       >
-                        Create first layout
+                        {UI.createFirstLayout}
                       </button>
                     </div>
                   ) : (
-                    <div className="px-3 sm:px-4 py-3 overflow-x-auto scrollbar-thin">
+                    <div className="px-2.5 sm:px-3 py-2.5 overflow-x-auto scrollbar-thin">
                       <div className="flex gap-3 w-max min-w-full pb-1 snap-x snap-mandatory">
                         {teamLayouts.map((layout) => (
                           <div key={layout.id} className="snap-start">
@@ -316,11 +318,11 @@ export default function TeamLayoutsPage() {
             className="bg-white rounded-2xl shadow-xl w-full max-w-md sm:max-w-xl overflow-hidden"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-white">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2.5 bg-white">
               <div className="min-w-0">
-                <h3 className="font-bold text-sm truncate">{previewLayout.label}</h3>
-                <p className="text-[10px] text-muted-foreground truncate">
-                  {previewRoster?.label ?? previewLayout.teamValue}
+                <h3 className="font-bold type-ui truncate">{previewLayout.label}</h3>
+                <p className="type-caption text-muted-foreground truncate">
+                  {previewRoster ? formatTeamPickerLabel(previewRoster) : previewLayout.teamValue}
                 </p>
               </div>
               <button
@@ -333,9 +335,9 @@ export default function TeamLayoutsPage() {
               </button>
             </div>
 
-            <div className="px-4 py-3 flex flex-col items-center gap-3 bg-white">
+            <div className="px-2.5 py-2.5 flex flex-col items-center gap-3 bg-white">
               <CourtSideToggle court={previewCourt} onChange={setPreviewCourt} />
-              <TeamRobotFields teamValue={previewLayout.teamValue} centered />
+              <TeamRobotFields teamValue={previewLayout.teamValue} court={previewCourt} centered />
               <ForestMapFrame court={previewCourt} size="lg">
                 <ForestMapWithR2Zones>
                   <ForestMapGrid
@@ -350,21 +352,21 @@ export default function TeamLayoutsPage() {
               {previewLayout.catalogLayoutId && (
                 <Link
                   href={`/forest-layouts?id=${previewLayout.catalogLayoutId}`}
-                  className="text-[9px] font-mono text-primary hover:underline"
+                  className="type-mono-micro text-primary hover:underline"
                 >
                   {previewLayout.catalogLayoutId}
                 </Link>
               )}
             </div>
 
-            <div className="px-4 pb-3 pt-1 flex gap-2 bg-white">
+            <div className="px-2.5 pb-2.5 pt-1 flex gap-2 bg-white">
               <button
                 type="button"
                 onClick={() => {
                   setPreviewId(null);
                   editLayout(previewLayout);
                 }}
-                className="flex-1 h-7 text-[10px] rounded border border-border/60 bg-white hover:bg-muted/30 flex items-center justify-center gap-1"
+                className="flex-1 h-7 type-caption rounded border border-border/60 bg-white hover:bg-muted/30 flex items-center justify-center gap-1"
               >
                 <Pencil className="h-3 w-3" />
                 Edit
@@ -372,7 +374,7 @@ export default function TeamLayoutsPage() {
               <button
                 type="button"
                 onClick={() => setPreviewId(null)}
-                className="h-7 px-3 text-[10px] rounded border border-border/60 bg-white hover:bg-muted/30"
+                className="h-7 px-3 type-caption rounded border border-border/60 bg-white hover:bg-muted/30"
               >
                 Close
               </button>
@@ -384,27 +386,29 @@ export default function TeamLayoutsPage() {
       {editOpen && (
         <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-2 sm:p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto border border-border/40">
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-border/40 bg-white">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-2.5 py-2.5 border-b border-border/40 bg-white">
               <div className="min-w-0">
-                <h3 className="font-bold text-[11px] truncate">{editingId ? "Edit layout" : "New layout"}</h3>
-                <p className="text-[10px] text-muted-foreground truncate">{selectedRoster?.label ?? selectedTeam}</p>
+                <h3 className="font-bold type-label truncate">{editingId ? "Edit layout" : "New layout"}</h3>
+                <p className="type-caption text-muted-foreground truncate">
+                  {selectedRoster ? formatTeamPickerLabel(selectedRoster) : selectedTeam}
+                </p>
               </div>
               <button type="button" onClick={closeEdit} className="btn-glass-icon" aria-label="Close editor">
                 <X className="h-3 w-3" />
               </button>
             </div>
 
-            <div className="p-4 space-y-4 bg-white">
+            <div className="pad-section stack-section bg-white">
               <input
                 type="text"
                 value={draftLabel}
                 onChange={(e) => setDraftLabel(e.target.value)}
                 placeholder="Layout name"
-                className="glass-input w-full h-8 px-3 text-[11px]"
+                className="glass-input w-full h-8 px-3 type-label"
               />
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-muted-foreground">Preview court</span>
+                <span className="type-caption text-muted-foreground">Preview court</span>
                 <CourtSideToggle court={draftCourt} onChange={setDraftCourt} />
               </div>
 
@@ -420,12 +424,8 @@ export default function TeamLayoutsPage() {
               </div>
               <KfsLegend court={draftCourt} blocks={draftBlocks} className="justify-center" />
 
-              {draftCatalogId ? (
-                <p className="text-center text-[10px] font-mono text-primary">Catalog ID: {draftCatalogId}</p>
-              ) : (
-                <p className="text-center text-[10px] text-amber-700">
-                  Complete setup (3 R1, 4 R2, 1 Fake) to get catalog ID
-                </p>
+              {draftCatalogId && (
+                <p className="text-center type-mono-caption text-primary">Catalog ID: {draftCatalogId}</p>
               )}
 
               <button

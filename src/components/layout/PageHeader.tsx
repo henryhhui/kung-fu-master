@@ -43,13 +43,13 @@ export function PageHeader({
 
   return (
     <header className={cn("glass-header", className)}>
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 space-y-2.5">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="max-w-6xl mx-auto px-3 py-2 stack-tight">
+        <div className="flex items-center gap-2 min-w-0">
           {backControl}
-          {backControl && <div className="h-6 w-px bg-border/50 hidden sm:block shrink-0" />}
+          {backControl && <div className="h-5 w-px bg-border/50 hidden sm:block shrink-0" />}
           {icon}
           <div className="min-w-0 flex-1">
-            <h1 className="font-bold text-sm sm:text-base leading-tight truncate">{title}</h1>
+            <h1 className="type-ui font-semibold tracking-tight truncate">{title}</h1>
           </div>
           {trailing}
         </div>

@@ -13,9 +13,12 @@ import {
 } from "@/components/ui/select";
 import { teamsForDropdown, clearTeamPayload, findTeam, formatTeamPickerLabel, formatTeamShortLabel, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
-import type { CourtSide, MatchSession } from "@/features/match/types";
+import { LoggingModeToggle } from "@/components/layout/LoggingModeToggle";
+import { normalizeLoggingMode } from "@/features/match/loggingMode";
+import type { CourtSide, LoggingMode, MatchSession } from "@/features/match/types";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { cn } from "@/lib/utils";
+import { UI, pairedTimerLabel, pairedPickTeamsLabel } from "@/lib/uiCopy";
 
 interface MatchScoreboardProps {
   activeSession: MatchSession;
@@ -28,6 +31,7 @@ interface MatchScoreboardProps {
   timerSynced: boolean;
   onSwitchCourt?: (court: CourtSide) => void;
   onTeamChange: (payload: Partial<MatchSession>) => void;
+  onLoggingModeChange: (mode: LoggingMode) => void;
 }
 
 function shortTeamName(value?: string) {
@@ -44,10 +48,10 @@ function HostBadge({ side }: { side: CourtSide }) {
           ? "bg-white/75 border-red-400/35 text-red-700 shadow-sm shadow-red-500/10"
           : "bg-white/75 border-blue-400/35 text-blue-700 shadow-sm shadow-blue-500/10",
       )}
-      title="Timer host"
+      title={UI.timerHostTitle}
     >
       <Crown className="h-2 w-2 shrink-0" strokeWidth={2.25} aria-hidden />
-      <span className="text-[6px] font-bold uppercase tracking-wide">Host</span>
+      <span className="type-micro font-bold uppercase tracking-wide">Host</span>
     </span>
   );
 }
@@ -95,34 +99,37 @@ function ScoreCard({
           isRed ? "bg-red-500/20 text-red-600" : "bg-blue-500/20 text-blue-600",
         )}
       >
-        <span className="text-[8px] font-black uppercase tracking-widest shrink-0">{side}</span>
+        <span className="type-micro font-bold uppercase tracking-widest shrink-0">{side}</span>
         <div className="flex items-center gap-1 shrink-0">
           {isViewing && !isControlled && (
             <span
-              className="inline-flex items-center gap-0.5 text-[6px] font-semibold uppercase text-primary/80"
-              title="Viewing this court"
+              className="inline-flex items-center gap-0.5 type-micro font-semibold uppercase text-primary/80"
+              title={UI.viewingCourt}
             >
               <Eye className="h-2 w-2" aria-hidden />
             </span>
           )}
           {isControlled && (
-            <span className="text-[7px] font-bold uppercase tracking-wide opacity-90">YOU</span>
+            <span className="type-micro font-bold uppercase tracking-wide opacity-90">YOU</span>
           )}
           {isHost && hasTeam ? <HostBadge side={side} /> : null}
         </div>
       </div>
       <div className="px-2 py-1.5 text-center">
+        {isKfmResult && (
+          <div className="type-micro font-bold uppercase tracking-wide text-primary mb-0.5">KFM</div>
+        )}
         <div
           className={cn(
-            "text-2xl font-black tabular-nums leading-none",
+            "type-score leading-none",
             isRed ? "text-red-600" : "text-blue-600",
           )}
         >
-          {isKfmResult ? "KFM" : score}
+          {score}
         </div>
         <div
           className={cn(
-            "text-[9px] truncate mt-1 font-medium",
+            "type-micro truncate mt-1 font-medium",
             hasTeam ? "text-muted-foreground" : "text-muted-foreground/50 italic",
           )}
         >
@@ -153,7 +160,7 @@ function CourtRobotChips({
       >
         <div
           className={cn(
-            "text-[7px] uppercase font-mono",
+            "type-micro uppercase font-mono",
             isRed ? "text-red-600/80" : "text-cyan-600/80",
           )}
         >
@@ -161,7 +168,7 @@ function CourtRobotChips({
         </div>
         <div
           className={cn(
-            "text-[10px] font-bold truncate px-1",
+            "type-caption font-bold truncate px-1",
             isRed ? "text-red-700" : "text-cyan-700",
           )}
         >
@@ -176,7 +183,7 @@ function CourtRobotChips({
       >
         <div
           className={cn(
-            "text-[7px] uppercase font-mono",
+            "type-micro uppercase font-mono",
             isRed ? "text-amber-600/70" : "text-indigo-600/70",
           )}
         >
@@ -184,7 +191,7 @@ function CourtRobotChips({
         </div>
         <div
           className={cn(
-            "text-[10px] font-bold truncate px-1",
+            "type-caption font-bold truncate px-1",
             isRed ? "text-amber-700" : "text-indigo-800",
           )}
         >
@@ -206,19 +213,17 @@ export function MatchScoreboard({
   timerSynced,
   onSwitchCourt,
   onTeamChange,
+  onLoggingModeChange,
 }: MatchScoreboardProps) {
   const controlledTeam = controlledSession.team ?? controlledSession.university ?? "";
   const { revision: rosterRevision } = useTeamRobotNames();
   const roster = useMemo(() => findTeam(controlledTeam), [controlledTeam, rosterRevision]);
   const hasControlledTeam = sessionHasTeam(controlledSession);
   const hostCourt = activeSession.matchTimer?.hostCourt ?? "red";
-  const redHasTeam = sessionHasTeam(redSession);
   const redTeamValue = redSession?.team ?? redSession?.university;
   const blueTeamValue = blueSession?.team ?? blueSession?.university;
-  const blueHasTeam = sessionHasTeam(blueSession);
   const kfmWinner = detectKungFuMasterWin(activeSession.tttGrid);
-  const hostResolved = redHasTeam || blueHasTeam;
-  const iAmHost = hostResolved && controlledCourt === hostCourt;
+  const iAmHost = controlledCourt === hostCourt;
   const opponentSession = controlledCourt === "red" ? blueSession : redSession;
   const opponentTeam = opponentSession?.team ?? opponentSession?.university ?? "";
 
@@ -237,7 +242,7 @@ export function MatchScoreboard({
           side="blue"
           isViewing={viewCourt === "blue"}
           isControlled={controlledCourt === "blue"}
-          isHost={hostCourt === "blue" && hostResolved}
+          isHost={hostCourt === "blue"}
           teamValue={blueTeamValue}
           score={blueSession?.totalPoints ?? 0}
           kfmWinner={kfmWinner}
@@ -247,7 +252,7 @@ export function MatchScoreboard({
           side="red"
           isViewing={viewCourt === "red"}
           isControlled={controlledCourt === "red"}
-          isHost={hostCourt === "red" && hostResolved}
+          isHost={hostCourt === "red"}
           teamValue={redTeamValue}
           score={redSession?.totalPoints ?? 0}
           kfmWinner={kfmWinner}
@@ -255,17 +260,34 @@ export function MatchScoreboard({
         />
       </div>
 
+      <div className="rounded-lg border border-border/60 bg-muted/20 p-1.5 space-y-1">
+        <div className="type-micro uppercase tracking-widest text-muted-foreground font-mono px-0.5">
+          {UI.loggingMode}
+        </div>
+        <LoggingModeToggle
+          value={normalizeLoggingMode(controlledSession.mode ?? activeSession.mode)}
+          onChange={onLoggingModeChange}
+          className="w-full [&>button]:flex-1"
+          aria-label={UI.loggingMode}
+        />
+      </div>
+
       <div className="rounded-lg border border-border/60 bg-muted/20 p-1.5 space-y-1.5">
-        <div className="text-[7px] uppercase tracking-widest text-muted-foreground font-mono px-0.5">
-          Your team · <span className="font-bold">{controlledCourt}</span> court
+        <div className="type-micro uppercase tracking-widest text-muted-foreground font-mono px-0.5">
+          Your team · <span className="font-bold">{controlledCourt}</span>
         </div>
         <Select value={controlledTeam || "none"} onValueChange={handleTeamChange}>
-          <SelectTrigger className="h-7 text-[10px] bg-background">
-            <SelectValue placeholder="Select team" />
+          <SelectTrigger
+            className={cn(
+              "h-7 type-caption bg-background",
+              !hasControlledTeam && "border-amber-500/40 text-amber-900",
+            )}
+          >
+            <SelectValue placeholder={UI.selectTeam} />
           </SelectTrigger>
-          <SelectContent className="max-h-48 overflow-y-auto">
-            <SelectItem value="none" className="text-xs text-muted-foreground italic">
-              No team / TBD
+          <SelectContent className="max-h-[min(20rem,var(--radix-select-content-available-height))]">
+            <SelectItem value="none" className="type-body text-muted-foreground italic">
+              {UI.noTeamTbd}
             </SelectItem>
             {teamsForDropdown().map((team) => {
               const takenByOpponent =
@@ -277,7 +299,7 @@ export function MatchScoreboard({
                   key={team.value}
                   value={team.value}
                   disabled={takenByOpponent}
-                  className={cn("text-xs", takenByOpponent && "opacity-40")}
+                  className={cn("type-body", takenByOpponent && "opacity-40")}
                 >
                   {formatTeamPickerLabel(team)}
                   {takenByOpponent ? " · other court" : ""}
@@ -294,25 +316,28 @@ export function MatchScoreboard({
             robot2={controlledSession.robot2 ?? roster?.robot2}
           />
         ) : (
-          <p className="text-[8px] text-amber-700 font-mono text-center py-1">
-            Required before Zone 2 setup
+          <p
+            role="status"
+            className="type-micro text-center font-mono text-amber-800 bg-amber-500/10 border border-amber-500/25 rounded-md py-1"
+          >
+            {UI.selectTeamFirst}
           </p>
         )}
       </div>
 
       {isPaired ? (
-        <div className="text-[8px] text-center font-mono text-emerald-700 bg-emerald-500/10 border border-emerald-500/20 rounded-md py-1">
+        <div className="type-micro text-center font-mono text-emerald-700 bg-emerald-500/10 border border-emerald-500/20 rounded-md py-1">
           {timerSynced && iAmHost
-            ? "Paired — you host timer"
+            ? UI.pairedTimerHost
             : timerSynced
-              ? `Paired — ${hostCourt.toUpperCase()} hosts timer`
-              : hostResolved
-                ? "Paired — pick both teams"
-                : "Paired — first team hosts"}
+              ? pairedTimerLabel(hostCourt)
+              : iAmHost
+                ? UI.pairedPickTeams
+                : pairedPickTeamsLabel(hostCourt)}
         </div>
       ) : (
-        <div className="text-[8px] text-center font-mono text-muted-foreground bg-muted/30 border border-border/50 rounded-md py-1">
-          Solo — local timer
+        <div className="type-micro text-center font-mono text-muted-foreground bg-muted/30 border border-border/50 rounded-md py-1">
+          {iAmHost ? UI.soloTimerHost : UI.soloTimer}
         </div>
       )}
     </div>

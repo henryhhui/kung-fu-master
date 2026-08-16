@@ -27,7 +27,7 @@ export function Panel({
     <section className={`glass-panel flex flex-col ${className}`}>
       {title && (
         <header className="glass-panel-header">
-          <h2 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
+          <h2 className="type-heading text-muted-foreground/90">
             {title}
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -36,7 +36,7 @@ export function Panel({
           </div>
         </header>
       )}
-      <div className={`flex-1 min-h-0 ${noPadding ? "" : "p-3"} ${bodyClassName}`}>{children}</div>
+      <div className={`flex-1 min-h-0 ${noPadding ? "" : "pad-panel"} ${bodyClassName}`}>{children}</div>
     </section>
   );
 }

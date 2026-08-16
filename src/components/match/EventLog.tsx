@@ -9,6 +9,7 @@ import type { TimeEvent } from "@/features/match/types";
 import { formatEventMatchTime, getEventZone } from "@/lib/formatEventTime";
 import { formatMatchTime, parseMatchTimeInput } from "@/lib/matchTimeFormat";
 import { Badge } from "@/components/ui/badge";
+import { UI } from "@/lib/uiCopy";
 
 const ZONE_STYLES: Record<string, string> = {
   Z0: "bg-slate-500/10 text-slate-600 border-slate-500/25",
@@ -29,7 +30,7 @@ interface EventLogProps {
 
 export function EventLog({
   events,
-  emptyMessage = "Events appear here as you score the match",
+  emptyMessage = UI.noEvents,
   compact = false,
   className = "",
   autoScroll = true,
@@ -71,7 +72,7 @@ export function EventLog({
         className={`flex flex-col items-center justify-center py-8 text-center text-muted-foreground/50 ${className}`}
       >
         <ClipboardList className="h-8 w-8 mb-2 opacity-40" strokeWidth={1.5} />
-        <p className="text-xs font-medium">{emptyMessage}</p>
+        <p className="type-body font-medium">{emptyMessage}</p>
       </div>
     );
   }
@@ -105,7 +106,7 @@ export function EventLog({
                     }
                   }}
                   placeholder="M:SS.CS"
-                  className="w-full h-6 px-0.5 text-[9px] font-mono text-right border rounded bg-background"
+                  className="w-full h-6 px-0.5 type-mono-micro text-right border rounded bg-background"
                   autoFocus
                 />
               ) : (
@@ -117,7 +118,7 @@ export function EventLog({
                     setEditingId(event.id);
                     setDraftTime(formatMatchTime(event.matchTime));
                   }}
-                  className={`text-[10px] font-mono tabular-nums block leading-tight w-full text-right ${
+                  className={`type-mono-caption tabular-nums block leading-tight w-full text-right ${
                     editable ? "text-primary hover:underline cursor-pointer" : "text-muted-foreground cursor-default"
                   }`}
                   title={editable ? "Edit match time (MM:SS.CS)" : undefined}
@@ -127,7 +128,7 @@ export function EventLog({
               )}
               {zone && (
                 <span
-                  className={`inline-block mt-0.5 text-[8px] font-bold font-mono px-1 py-px rounded border ${zoneClass}`}
+                  className={`inline-block mt-0.5 type-micro font-bold font-mono px-1 py-px rounded border ${zoneClass}`}
                 >
                   {zone}
                 </span>
@@ -136,7 +137,7 @@ export function EventLog({
 
             <p
               className={`flex-1 min-w-0 leading-snug text-foreground/90 ${
-                compact ? "text-[10px]" : "text-xs"
+                compact ? "type-caption" : "type-body"
               }`}
             >
               {formatEventLogLabel(event.type, event.description)}
@@ -144,7 +145,7 @@ export function EventLog({
 
             {event.points !== 0 && (
               <span
-                className={`shrink-0 font-mono font-bold tabular-nums rounded px-1.5 py-0.5 text-[10px] ${
+                className={`shrink-0 font-mono font-bold tabular-nums rounded px-1.5 py-0.5 type-caption ${
                   event.points < 0
                     ? "text-red-600 bg-red-500/10"
                     : "text-primary bg-primary/10"
@@ -166,20 +167,20 @@ interface EventLogPanelProps extends EventLogProps {
 }
 
 export function EventLogPanel({
-  title = "Match Log",
+  title = UI.eventLog,
   events,
   panelClassName = "",
   ...props
 }: EventLogPanelProps) {
   return (
     <div
-      className={`rounded-xl border border-border/70 bg-card shadow-sm flex flex-col overflow-hidden min-h-0 ${panelClassName}`}
+      className={`rounded-lg border border-border/70 bg-card shadow-sm flex flex-col overflow-hidden min-h-0 ${panelClassName}`}
     >
       <header className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-border/50 bg-muted/30">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="type-heading text-muted-foreground">
           {title}
         </h2>
-        <Badge variant="secondary" className="text-[10px] h-5 px-1.5 font-mono tabular-nums">
+        <Badge variant="secondary" className="type-caption h-5 px-1.5 font-mono tabular-nums">
           {events.length}
         </Badge>
       </header>

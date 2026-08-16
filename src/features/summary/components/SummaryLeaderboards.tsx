@@ -16,6 +16,7 @@ import type { MatchSession } from "@/features/match/types";
 import { formatMatchTime } from "@/lib/matchTimeFormat";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
+import { UI } from "@/lib/uiCopy";
 
 function ExtremesTable({
   title,
@@ -39,12 +40,12 @@ function ExtremesTable({
   const canGoNewer = dayIndex > 0;
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-card">
-      <div className="px-3 py-2 border-b border-border bg-muted/30 space-y-2">
+    <div className="border border-border/70 rounded-lg overflow-hidden bg-card">
+      <div className="px-2.5 py-2 border-b border-border/50 bg-muted/30 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-widest font-mono">{title}</h3>
+          <h3 className="type-heading font-mono">{title}</h3>
           {dayKey && (
-            <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+            <span className="type-mono-caption text-muted-foreground tabular-nums">
               {sessionCount} session{sessionCount !== 1 ? "s" : ""}
             </span>
           )}
@@ -62,7 +63,7 @@ function ExtremesTable({
             Older
           </button>
 
-          <span className="text-[10px] font-mono text-foreground px-1 min-w-[9rem] text-center tabular-nums">
+          <span className="type-mono-caption text-foreground px-1 min-w-[9rem] text-center tabular-nums">
             {dayKey ? formatSessionDayLabel(dayKey) : "—"}
           </span>
 
@@ -80,12 +81,13 @@ function ExtremesTable({
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground text-center py-8 font-mono">
-          No timing data for {dayKey ? formatSessionDayLabel(dayKey) : "this day"}.
+        <p className="type-label text-muted-foreground text-center py-8 font-mono">
+          {UI.noTimingData}
+          {dayKey ? ` · ${formatSessionDayLabel(dayKey)}` : ""}
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-[10px]">
+          <table className="w-full type-caption">
             <thead className="bg-muted/20 text-muted-foreground uppercase font-mono">
               <tr>
                 <th className="text-left px-2 py-2">Metric</th>
@@ -127,14 +129,14 @@ function ForestLayoutTable({ rows }: { rows: ForestLayoutStats[] }) {
   if (rows.length === 0) return null;
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-card">
-      <div className="px-3 py-2 border-b border-border bg-muted/30">
-        <h3 className="text-xs font-bold uppercase tracking-widest font-mono text-emerald-700">
+    <div className="border border-border/70 rounded-lg overflow-hidden bg-card">
+      <div className="px-2.5 py-2 border-b border-border/50 bg-muted/30">
+        <h3 className="type-heading font-mono text-emerald-700">
           Meihua Forest Layouts
         </h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max text-[10px]">
+        <table className="w-full min-w-max type-caption">
           <thead className="bg-muted/20 text-muted-foreground uppercase font-mono">
             <tr>
               <th className="text-left px-2 py-2">Team</th>
@@ -219,9 +221,9 @@ export function SummaryLeaderboards({ sessions }: SummaryLeaderboardsProps) {
   const forestLayouts = computeForestLayoutStats(sessions);
 
   return (
-    <div className="space-y-3">
+    <div className="stack-section">
       <ExtremesTable
-        title="Daily Fastest / Slowest Timings"
+        title={UI.dailyTimings}
         rows={dailyExtremes}
         dayKey={activeDayKey}
         dayKeys={dayKeys}

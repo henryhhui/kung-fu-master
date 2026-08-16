@@ -18,6 +18,7 @@ import { formatTeamLabel } from "@/features/game-rules/teamRoster";
 import { getCourtRecorderNames } from "@/features/match/recorders";
 import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutIdLink";
 import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
+import { UI } from "@/lib/uiCopy";
 
 function timeCell(value: number | null) {
   return value === null ? "—" : formatMatchTime(value);
@@ -52,10 +53,9 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
   const averages = useMemo(() => computeKeyTimingAverages(sessions), [sessions]);
 
   const avgScore = useMemo(() => {
-    const nonKfmRows = rows.filter((row) => row.metrics.kungFuMasterWinner !== row.session.court);
-    if (nonKfmRows.length === 0) return null;
-    const total = nonKfmRows.reduce((sum, row) => sum + row.session.totalPoints, 0);
-    return Math.round(total / nonKfmRows.length);
+    if (rows.length === 0) return null;
+    const total = rows.reduce((sum, row) => sum + row.session.totalPoints, 0);
+    return Math.round(total / rows.length);
   }, [rows]);
 
   const avgGear = useMemo(() => {
@@ -75,13 +75,13 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
   if (sessions.length === 0) return null;
 
   return (
-    <div className="border border-border/70 rounded-xl overflow-hidden bg-card shadow-sm">
-      <div className="px-3 py-2.5 border-b border-border/50 bg-muted/30 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-primary">Match timing table</h2>
+    <div className="border border-border/70 rounded-lg overflow-hidden bg-card shadow-sm">
+      <div className="px-2.5 py-2 border-b border-border/50 bg-muted/30 flex items-center justify-between gap-2">
+        <h2 className="type-heading text-primary">{UI.matchTimingTable}</h2>
         <button
           type="button"
           onClick={() => setMode((m) => (m === "absolute" ? "interval" : "absolute"))}
-          className="flex items-center gap-1 text-[9px] font-mono px-2 py-1 rounded border border-primary/30 bg-primary/5 text-primary shrink-0"
+          className="flex items-center gap-1 type-mono-micro px-2 py-1 rounded border border-primary/30 bg-primary/5 text-primary shrink-0"
         >
           {mode === "absolute" ? (
             <>
@@ -96,8 +96,8 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
       </div>
 
       <div className="overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] max-w-full">
-        <table className="w-full min-w-[1200px] text-[10px] border-collapse">
-          <thead className="bg-muted/20 text-muted-foreground uppercase text-[8px] sm:text-[9px] tracking-wide">
+        <table className="w-full min-w-[1200px] type-caption border-collapse">
+          <thead className="bg-muted/20 text-muted-foreground uppercase type-micro sm:type-micro tracking-wide">
             <tr>
               <th className="text-left px-2 py-2 whitespace-nowrap min-w-[88px]">Match</th>
               <th className="text-left px-2 py-2 whitespace-nowrap min-w-[72px]">Date</th>
@@ -185,19 +185,22 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
                 <td className="px-2 py-2">
                   <ForestLayoutIdLink blocks={session.forestBlocks} />
                 </td>
-                <td className="px-2 py-2 font-mono text-[9px] leading-snug whitespace-normal">
+                <td className="px-2 py-2 font-mono type-micro leading-snug whitespace-normal">
                   {gear.spearheads}
                 </td>
-                <td className="px-2 py-2 font-mono text-[9px] leading-snug whitespace-normal">
+                <td className="px-2 py-2 font-mono type-micro leading-snug whitespace-normal">
                   {gear.r1Ids}
                 </td>
-                <td className="px-2 py-2 font-mono text-[9px] leading-snug whitespace-normal">
+                <td className="px-2 py-2 font-mono type-micro leading-snug whitespace-normal">
                   {gear.r2Ids}
                 </td>
                 <td className="px-2 py-2 font-mono tabular-nums text-center">{gear.allKfsCount}</td>
                 <td className="px-2 py-2 font-mono tabular-nums text-center">{gear.weapons}</td>
-                <td className="px-2 py-2 font-black text-primary tabular-nums text-right">
-                  {metrics.kungFuMasterWinner === session.court ? "KFM" : session.totalPoints}
+                <td className="px-2 py-2 font-extrabold text-primary tabular-nums text-right type-ui">
+                  {session.totalPoints}
+                  {metrics.kungFuMasterWinner === session.court ? (
+                    <span className="type-micro font-bold text-primary/80 ml-1">KFM</span>
+                  ) : null}
                 </td>
               </tr>
             ))}

@@ -4,7 +4,6 @@
 
 import { MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
 import type { CourtSide, MatchSession } from "@/features/match/types";
-import { sessionHasTeam } from "@/features/game-rules/teamRoster";
 
 export interface TimerSlice {
   remainingSeconds: number;
@@ -35,9 +34,9 @@ export interface MatchTimerState {
   shared: TimerSlice;
   red: TimerSlice;
   blue: TimerSlice;
-  /** Epoch ms when red court first picked a team (stored in synced match_timer JSON). */
+  /** Epoch ms when red court first picked a team (legacy; host uses session createdAt). */
   redTeamSelectedAt?: number;
-  /** Epoch ms when blue court first picked a team (stored in synced match_timer JSON). */
+  /** Epoch ms when blue court first picked a team (legacy; host uses session createdAt). */
   blueTeamSelectedAt?: number;
 }
 
@@ -304,31 +303,23 @@ export function migrateMatchTimerState(raw: unknown, court: CourtSide): MatchTim
   };
 }
 
-/** First court to pick a team controls the shared timer; tie → red. */
+/**
+ * Match creator hosts the shared timer.
+ * With both court rows: earliest `createdAt` wins (tie → red).
+ * With one/none: keep `timer.hostCourt` from createMatch / join shared template.
+ */
 export function resolveMatchTimerHost(
   red: MatchSession | undefined,
   blue: MatchSession | undefined,
   timer: MatchTimerState,
 ): MatchTimerState {
-  const redReady = red && sessionHasTeam(red);
-  const blueReady = blue && sessionHasTeam(blue);
-
-  if (!redReady && !blueReady) {
-    return { ...timer, hostCourt: "red" };
+  if (red && blue) {
+    const redAt = red.createdAt ?? Number.MAX_SAFE_INTEGER;
+    const blueAt = blue.createdAt ?? Number.MAX_SAFE_INTEGER;
+    const hostCourt: CourtSide = redAt <= blueAt ? "red" : "blue";
+    return { ...timer, hostCourt };
   }
-  if (redReady && !blueReady) {
-    return { ...timer, hostCourt: "red" };
-  }
-  if (blueReady && !redReady) {
-    return { ...timer, hostCourt: "blue" };
-  }
-
-  const redAt =
-    timer.redTeamSelectedAt ?? red!.teamSelectedAt ?? Number.MAX_SAFE_INTEGER;
-  const blueAt =
-    timer.blueTeamSelectedAt ?? blue!.teamSelectedAt ?? Number.MAX_SAFE_INTEGER;
-  const hostCourt: CourtSide = redAt <= blueAt ? "red" : "blue";
-  return { ...timer, hostCourt };
+  return timer;
 }
 
 /** Match host controls timer when both courts are paired with teams; otherwise local control. */

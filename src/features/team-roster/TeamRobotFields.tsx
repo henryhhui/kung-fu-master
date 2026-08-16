@@ -1,23 +1,35 @@
 /**
  * Inline editor for team-specific robot names (R1/R2).
- * Used by Team Layout Planner and preview panels.
+ * Used by Forest Planner and preview panels.
+ * R1/R2 label colors follow the selected court (same as map / scoreboard).
  */
 import { useEffect, useState } from "react";
 import { findTeam } from "@/features/game-rules/teamRoster";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
+import type { CourtSide } from "@/features/match/types";
+import { cn } from "@/lib/utils";
 
 interface TeamRobotFieldsProps {
   teamValue: string;
+  /** Court used for R1/R2 accent colors (defaults to blue). */
+  court?: CourtSide;
   compact?: boolean;
   centered?: boolean;
 }
 
-export function TeamRobotFields({ teamValue, compact = false, centered = false }: TeamRobotFieldsProps) {
+export function TeamRobotFields({
+  teamValue,
+  court = DEFAULT_COURT,
+  compact = false,
+  centered = false,
+}: TeamRobotFieldsProps) {
   const { saveRobotNames, revision } = useTeamRobotNames();
   const [robot1, setRobot1] = useState("R1");
   const [robot2, setRobot2] = useState("R2");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const isRed = court === "red";
 
   useEffect(() => {
     const team = findTeam(teamValue);
@@ -43,8 +55,8 @@ export function TeamRobotFields({ teamValue, compact = false, centered = false }
   };
 
   const inputClass = compact
-    ? "h-7 w-[5.5rem] px-2 text-[11px] border border-border/70 rounded-md bg-background"
-    : "h-8 w-28 px-2.5 text-xs border border-border/70 rounded-md bg-background";
+    ? "h-7 w-[5.5rem] px-2 type-label border border-border/70 rounded-md bg-background"
+    : "h-8 w-28 px-2.5 type-body border border-border/70 rounded-md bg-background";
 
   return (
     <div className={`space-y-1 ${centered ? "text-center" : ""}`}>
@@ -53,8 +65,15 @@ export function TeamRobotFields({ teamValue, compact = false, centered = false }
           centered ? "justify-center" : ""
         }`}
       >
-        <label className="flex items-center gap-1.5 text-[10px]">
-          <span className="text-sky-700 font-bold w-5 shrink-0">R1</span>
+        <label className="flex items-center gap-1.5 type-caption">
+          <span
+            className={cn(
+              "font-bold w-5 shrink-0",
+              isRed ? "text-red-600" : "text-cyan-600",
+            )}
+          >
+            R1
+          </span>
           <input
             value={robot1}
             onChange={(event) => setRobot1(event.target.value)}
@@ -64,8 +83,15 @@ export function TeamRobotFields({ teamValue, compact = false, centered = false }
             placeholder="R1 name"
           />
         </label>
-        <label className="flex items-center gap-1.5 text-[10px]">
-          <span className="text-amber-800 font-bold w-5 shrink-0">R2</span>
+        <label className="flex items-center gap-1.5 type-caption">
+          <span
+            className={cn(
+              "font-bold w-5 shrink-0",
+              isRed ? "text-amber-600" : "text-indigo-600",
+            )}
+          >
+            R2
+          </span>
           <input
             value={robot2}
             onChange={(event) => setRobot2(event.target.value)}
@@ -75,9 +101,9 @@ export function TeamRobotFields({ teamValue, compact = false, centered = false }
             placeholder="R2 name"
           />
         </label>
-        {saving && <span className="text-[9px] text-muted-foreground">Saving...</span>}
+        {saving && <span className="type-micro text-muted-foreground">Saving...</span>}
       </div>
-      {error && <p className="text-[9px] text-destructive">{error}</p>}
+      {error && <p className="type-micro text-destructive">{error}</p>}
     </div>
   );
 }

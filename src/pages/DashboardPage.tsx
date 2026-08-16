@@ -43,10 +43,14 @@ import {
   getForestSideLabels,
 } from "@/features/game-rules/meihuaForest";
 import { canReturnForestBlock } from "@/features/game-rules/zone2Forest";
+import {
+  ZONE2_SETUP_MODE_BADGE,
+} from "@/features/game-rules/zone2PlacementCopy";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { EventLogPanel } from "@/components/match/EventLog";
 import { Panel } from "@/components/layout/Panel";
 import { NotesPanel } from "@/components/layout/NotesPanel";
+import { LoadingState } from "@/components/layout/LoadingState";
 import { Badge } from "@/components/ui/badge";
 import { buildRecorderRowId, normalizeMatchIdInput } from "@/features/match/ids";
 import {
@@ -62,6 +66,7 @@ import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState, resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
+import { UI } from "@/lib/uiCopy";
 
 function getMatchElapsedSeconds(timer = resetMatchTimerState(DEFAULT_COURT)): number {
   if (timer.isPrepPhase) return 0;
@@ -90,6 +95,7 @@ export default function DashboardPage() {
     applyWritablePatch,
     updateNotes,
     updateMetadata,
+    updateLoggingMode,
     updateForestBlock,
     resetSessionData,
     finishMatch,
@@ -174,7 +180,7 @@ export default function DashboardPage() {
   }, [matchTimerState, isPrepPhase]);
 
   const handleClearCurrentSessionData = () => {
-    if (!window.confirm("Are you sure you want to clear all scoring grids, logs, and reset the timer for this session?")) {
+    if (!window.confirm(UI.resetConfirm)) {
       return;
     }
 
@@ -467,7 +473,7 @@ export default function DashboardPage() {
   const handleJoinMatch = async (rawMatchId: string, joinCourt: CourtSide) => {
     const matchId = normalizeMatchIdInput(rawMatchId || activeSession?.matchId || "");
     if (!matchId) {
-      setJoinError("Enter a valid match ID.");
+      setJoinError(UI.enterMatchId);
       return;
     }
     if (
@@ -501,7 +507,7 @@ export default function DashboardPage() {
     const result = await joinMatch(matchId, joinCourt, recorder);
     setJoinBusy(false);
     if (!result.ok) {
-      setJoinError(result.reason ?? "Could not join match.");
+      setJoinError(result.reason ?? UI.couldNotJoin);
     } else {
       setJoinError("");
     }
@@ -539,13 +545,13 @@ export default function DashboardPage() {
         syncHint={syncHint}
         isCloudEnabled={isCloudEnabled}
         skipAccessCode={recorderVerified}
-        onComplete={async ({ recorder, court, matchId }) => {
+        onComplete={async ({ recorder, court, matchId, mode }) => {
           if (matchId) {
             const result = await joinMatch(matchId, court, recorder);
-            if (!result.ok) throw new Error(result.reason ?? "Could not join match.");
+            if (!result.ok) throw new Error(result.reason ?? UI.couldNotJoin);
           } else {
-            const result = await createMatch(court, recorder);
-            if (!result.ok) throw new Error(result.reason ?? "Could not start match.");
+            const result = await createMatch(court, recorder, undefined, mode);
+            if (!result.ok) throw new Error(result.reason ?? UI.couldNotStart);
           }
         }}
       />
@@ -554,25 +560,18 @@ export default function DashboardPage() {
 
   if (!activeSession) {
     return (
-      <div className="min-h-screen glass-surface flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <img
-          src={`${basePath}hku-robocon-logo-01.png`}
-          alt="HKU Robocon"
-          className="h-12 w-auto opacity-80"
-        />
-        <p className="text-sm font-medium text-muted-foreground">
-          {syncStatus === "connecting" ? "Connecting to cloud…" : "Loading your match…"}
-        </p>
-        {syncHint && (
-          <p className="text-[11px] text-destructive max-w-sm whitespace-pre-line">{syncHint}</p>
-        )}
-      </div>
+      <LoadingState
+        showLogo
+        basePath={basePath}
+        message={syncStatus === "connecting" ? UI.connecting : UI.loading}
+        hint={syncHint}
+      />
     );
   }
 
-  const zonePanelClass = "border border-border rounded-lg bg-card overflow-hidden shadow-sm relative";
-  const zoneHeaderBarClass = "shrink-0 flex items-center justify-between px-2 py-1 border-b border-border/40";
-  const zoneBodyClass = "p-1.5 flex flex-col min-h-0 gap-1";
+  const zonePanelClass = "zone-panel";
+  const zoneHeaderBarClass = "zone-panel-header";
+  const zoneBodyClass = "zone-panel-body";
 
   const zone1HeaderClass =
     court === "blue"
@@ -594,11 +593,11 @@ export default function DashboardPage() {
   const forestSideLabels = getForestSideLabels(court);
   const forestRenderOrder = getForestBlockRenderOrder(court);
   const sideLabelClass =
-    "text-[8px] tracking-widest font-bold font-mono text-muted-foreground/40 uppercase select-none";
+    "type-mono-micro font-bold text-muted-foreground/45 uppercase select-none";
   const verticalSideLabelClass = `${sideLabelClass} [writing-mode:vertical-lr] rotate-180`;
 
   return (
-    <div className="min-h-screen lg:h-screen glass-surface text-foreground flex flex-col overflow-x-hidden">
+    <div className="app-frame glass-surface">
       <DashboardHeader
         basePath={basePath}
         activeSession={activeSession}
@@ -620,10 +619,10 @@ export default function DashboardPage() {
         onRecorderChange={updateRecorderName}
       />
 
-      <main className="flex-1 p-2 flex flex-col gap-2 overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden lg:p-1.5 lg:gap-1.5">
-        {/* Left column — scoreboard + timer (full width, stacked) */}
-        <div className="col-span-12 lg:col-span-3 flex flex-col gap-1.5 w-full lg:min-h-0 lg:overflow-y-auto">
-          <Panel title="Match Scoreboard" className="w-full shrink-0" bodyClassName="p-2 space-y-0">
+      <main className="app-frame-main">
+        {/* Left column — scoreboard + timer */}
+        <div className="app-frame-col">
+          <Panel title={UI.scoreboard} className="w-full shrink-0" bodyClassName="p-2 space-y-0">
             <MatchScoreboard
               activeSession={activeSession}
               controlledSession={controlledSession ?? activeSession}
@@ -635,6 +634,7 @@ export default function DashboardPage() {
               timerSynced={timerSynced}
               onSwitchCourt={(side) => void handleCourtSwitch(side)}
               onTeamChange={updateMetadata}
+              onLoggingModeChange={updateLoggingMode}
             />
           </Panel>
 
@@ -665,27 +665,27 @@ export default function DashboardPage() {
         </div>
 
         {/* Center column — game zones */}
-        <div className="col-span-12 lg:col-span-6 flex flex-col justify-start gap-2 lg:gap-1.5 lg:min-h-0">
+        <div className="app-frame-zones">
           {/* Zone 1 — Martial Club */}
-          <div className={`${zonePanelClass} flex-shrink-0`}>
+          <div className={`${zonePanelClass} shrink-0`}>
             <div className={`${zoneHeaderBarClass} ${zone1HeaderClass}`}>
-              <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
+              <span className="type-heading text-current">
                 Zone 1 — Martial Club
               </span>
-              <span className="text-[9px] font-mono border border-current/20 bg-background/40 backdrop-blur-md px-1.5 py-0.5 rounded font-bold">
+              <span className="type-mono-caption border border-current/20 bg-background/40 backdrop-blur-md px-1.5 py-0.5 rounded-md font-bold">
                 {weaponsAssembled}× Weapon
               </span>
             </div>
 
             <div className={zoneBodyClass}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 <div className="space-y-0.5">
                   <div className={sideLabelClass} style={{ color: "rgb(155, 95, 0)" }}>
                     Staff Rack
                   </div>
                   <div
                     style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
-                    className="flex h-11 items-center justify-center border rounded-md px-1 bg-muted/15 gap-1.5"
+                    className="flex h-11 items-center justify-center border border-border/70 rounded-md px-1.5 bg-muted/15 gap-1.5"
                   >
                     <span className={sideLabelClass}>{court === "blue" ? "OUT" : "IN"}</span>
                     <div className="flex gap-1">
@@ -697,7 +697,7 @@ export default function DashboardPage() {
                           key={index}
                           onClick={() => handleStaffPickup(index)}
                           disabled={!zone1Editable || staffLocked}
-                          className={`w-7 h-7 rounded-full border flex flex-col items-center justify-center text-[9px] font-bold transition-all
+                          className={`w-7 h-7 rounded-full border flex flex-col items-center justify-center type-caption font-bold transition-all
                             ${staffPicked
                               ? staffLocked
                                 ? "bg-red-600/80 border-red-700/80 text-white shadow-md cursor-not-allowed"
@@ -722,7 +722,7 @@ export default function DashboardPage() {
                   </div>
                   <div
                     style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
-                    className="flex h-11 items-center justify-center border rounded-md px-1 bg-muted/15 gap-1.5"
+                    className="flex h-11 items-center justify-center border border-border/70 rounded-md px-1.5 bg-muted/15 gap-1.5"
                   >
                     <span className={sideLabelClass}>OUT</span>
                     <div className="flex gap-0.5 flex-wrap justify-center">
@@ -765,7 +765,7 @@ export default function DashboardPage() {
                             }
                             onClick={() => handleSpearheadPickup(index)}
                             disabled={!canPickThis}
-                            className={`w-6 h-6 rounded-full border flex items-center justify-center text-[8px] font-bold transition-all ${spearClass}`}
+                            className={`w-6 h-6 rounded-full border flex items-center justify-center type-micro font-bold transition-all ${spearClass}`}
                           >
                             <span>SP{index + 1}</span>
                           </button>
@@ -783,8 +783,8 @@ export default function DashboardPage() {
                   disabled={!canAssembleWeapon}
                   className={`w-full h-full rounded-md border font-bold uppercase tracking-widest transition-all text-center flex items-center justify-center
                     ${canAssembleWeapon
-                      ? "bg-primary text-primary-foreground border-transparent hover:brightness-105 text-[10px] py-1.5 shadow-md scale-[1.002]"
-                      : "bg-muted text-muted-foreground/40 border-border/40 text-[8px] py-1 cursor-not-allowed"
+                      ? "bg-primary text-primary-foreground border-transparent hover:brightness-105 type-caption py-1.5 shadow-md scale-[1.002]"
+                      : "bg-muted text-muted-foreground/40 border-border/40 type-micro py-1 cursor-not-allowed"
                     }`}
                 >
                   ⚔ Assemble Weapon (+10) {canAssembleWeapon && `(${availableWeaponPairs} Ready)`}
@@ -794,19 +794,19 @@ export default function DashboardPage() {
           </div>
 
           {/* Zone 2 — Meihua Forest */}
-          <div className={`${zonePanelClass} flex flex-col flex-1 lg:min-h-0`}>
-            <div className={`${zoneHeaderBarClass} flex-wrap gap-1 ${zone2HeaderClass}`}>
+          <div className={`${zonePanelClass} app-frame-fill flex flex-col min-h-0`}>
+            <div className={`${zoneHeaderBarClass} flex-wrap gap-1 shrink-0 ${zone2HeaderClass}`}>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
+                <span className="type-heading text-current">
                   Zone 2 — Meihua Forest
                 </span>
                 {isPrepPhase && (
-                  <Badge variant="outline" className="text-[8px] font-mono border-amber-500/40 text-amber-600 bg-amber-500/5 px-1 py-0 h-3.5 uppercase animate-pulse">
-                    Map Setup Mode Active
+                  <Badge variant="outline" className="type-mono-micro border-amber-500/40 text-amber-600 bg-amber-500/5 px-1.5 py-0 h-4 uppercase animate-pulse">
+                    {ZONE2_SETUP_MODE_BADGE}
                   </Badge>
                 )}
               </div>
-              <div className="flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-bold flex-wrap justify-end">
+              <div className="flex items-center gap-1 type-mono-caption font-bold flex-wrap justify-end">
                 <span className={getKfsBadgeClass(court, "r1")}>
                   {robot1Label} {r1CollectedCount}/{r1ScrollCount}
                 </span>
@@ -819,15 +819,15 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className={`${zoneBodyClass} flex-1`}>
-              <div className="flex-1 flex flex-row items-stretch gap-0.5 min-h-0 max-lg:min-h-[200px]">
+            <div className={`${zoneBodyClass} flex-1 flex flex-col min-h-0`}>
+              <div className="flex-1 flex flex-row items-stretch gap-0.5 min-h-0">
                 <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                   <span className={verticalSideLabelClass}>{forestSideLabels.left}</span>
                 </div>
 
                 <div className="flex-1 flex flex-col min-h-0 min-w-0">
                   <ForestMapWithR2Zones className="flex-1 w-full min-h-0">
-                    <div className="flex-1 grid gap-0.5 sm:gap-1 grid-cols-3 grid-rows-4 min-h-0 max-lg:min-h-[180px]">
+                    <div className="flex-1 grid gap-0.5 grid-cols-3 grid-rows-4 min-h-0">
                       {forestRenderOrder.map((blockIndex) => {
                         const block = forestBlocks[blockIndex];
                         if (!block) return null;
@@ -857,7 +857,7 @@ export default function DashboardPage() {
                               onClick={() => handleForestBlock(blockIndex)}
                               disabled={!isClickable}
                               style={{ backgroundColor: getForestBlockColor(blockNumber) }}
-                              className={`group relative h-full min-h-0 max-lg:min-h-[2.75rem] w-full rounded-lg border border-white/10 flex flex-col items-center justify-center overflow-hidden transition-all shadow-sm
+                              className={`group relative h-full min-h-0 w-full rounded-md border border-white/10 flex flex-col items-center justify-center overflow-hidden transition-all shadow-sm
                               ${scoringBlock.collected
                                 ? canReturnForest
                                   ? "opacity-50 brightness-75 border-dashed"
@@ -887,41 +887,41 @@ export default function DashboardPage() {
           </div>
 
           {/* Zone 3 — Tic-Tac-Toe Arena */}
-          <div className={`${zonePanelClass} flex flex-col flex-1 lg:min-h-0`}>
-            <div className={`${zoneHeaderBarClass} ${zone3HeaderClass}`}>
-              <span className="text-[10px] font-bold uppercase tracking-wider font-sans">
+          <div className={`${zonePanelClass} app-frame-fill flex flex-col min-h-0`}>
+            <div className={`${zoneHeaderBarClass} shrink-0 ${zone3HeaderClass}`}>
+              <span className="type-heading text-current">
                 Zone 3 — Tic-Tac-Toe Arena
               </span>
-              <div className="text-[9px] font-bold px-1.5 py-0.5 border border-current/20 bg-background/40 backdrop-blur-md rounded font-mono">
+              <div className="type-mono-caption font-bold px-1.5 py-0.5 border border-current/20 bg-background/40 backdrop-blur-md rounded-md">
                 {(court || DEFAULT_COURT).toUpperCase()} COURT
               </div>
             </div>
 
-            <div className={`${zoneBodyClass} flex-1`}>
+            <div className={`${zoneBodyClass} flex-1 flex flex-col min-h-0`}>
               <button
                 type="button"
                 onClick={handleArenaKfsEntry}
                 disabled={!canLogArenaEntry}
-                className={`w-full h-7 rounded-md border font-bold uppercase tracking-widest transition-all text-center flex items-center justify-between px-2 ${
+                className={`w-full h-6 shrink-0 rounded-md border font-bold uppercase tracking-widest transition-all text-center flex items-center justify-between px-2 ${
                   canLogArenaEntry
                     ? court === "blue"
-                      ? "bg-[rgb(50,0,255)] text-white border-transparent hover:brightness-105 text-[10px] shadow-md"
-                      : "bg-[rgb(223,34,34)] text-white border-transparent hover:brightness-105 text-[10px] shadow-md"
-                    : "bg-muted text-muted-foreground/40 border-border/40 text-[8px] cursor-not-allowed"
+                      ? "bg-[rgb(50,0,255)] text-white border-transparent hover:brightness-105 type-micro shadow-md"
+                      : "bg-[rgb(223,34,34)] text-white border-transparent hover:brightness-105 type-micro shadow-md"
+                    : "bg-muted text-muted-foreground/40 border-border/40 type-micro cursor-not-allowed"
                 }`}
               >
                 <span>KFS Enter Arena (+10)</span>
-                <span className="tabular-nums text-[9px]">
+                <span className="tabular-nums type-mono-caption">
                   {kfsArenaEntryCount}/{totalCollectedKfs}
                 </span>
               </button>
 
-              <div className="flex-1 flex flex-row items-stretch min-h-[200px] sm:min-h-[220px] lg:min-h-0 gap-0.5">
+              <div className="flex-1 flex flex-row items-stretch gap-0.5 min-h-0">
               <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
                 <span className={verticalSideLabelClass}>IN</span>
               </div>
 
-              <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-0.5 sm:gap-1 w-full min-h-[180px] sm:min-h-[200px] lg:min-h-0">
+              <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-0.5 w-full min-h-0">
                 {getArenaCellRenderOrder(court).map((index) => {
                     const cell = ARENA_CELLS[index];
                     const occupant = arenaGrid[index];
@@ -959,19 +959,19 @@ export default function DashboardPage() {
                         onClick={() => handleArenaCell(index)}
                         disabled={!canClickCell}
                         style={cellStyle}
-                        className={`relative h-full min-h-[2.75rem] sm:min-h-[2.25rem] w-full rounded-lg border flex flex-col items-center justify-center transition-all text-xs font-black shadow-xs ${cellBg} ${cellBorder} ${cellText} ${
+                        className={`relative h-full min-h-0 w-full rounded-md border flex flex-col items-center justify-center transition-all type-caption font-bold shadow-xs ${cellBg} ${cellBorder} ${cellText} ${
                           canClickCell ? "active:scale-95 cursor-pointer" : "cursor-not-allowed opacity-90"
                         }`}
                       >
                         <span>{cell.label}</span>
-                        <span className={`text-[8px] font-mono font-medium ${occupant ? "text-white/70" : "text-primary/60"}`}>
+                        <span className={`type-mono-micro font-medium leading-none ${occupant ? "text-white/70" : "text-primary/60"}`}>
                           +{cell.points}p
                         </span>
                         {isOwnCell && (
-                          <span className="absolute top-1 right-1.5 text-[8px] text-white/90">✓</span>
+                          <span className="absolute top-0.5 right-1 type-micro text-white/90">✓</span>
                         )}
                         {isOpponentCell && canOpponentPoke && (
-                          <span className="absolute top-1 right-1.5 text-[8px] text-white/80">⚔</span>
+                          <span className="absolute top-0.5 right-1 type-micro text-white/80">⚔</span>
                         )}
                       </button>
                     );
@@ -987,31 +987,31 @@ export default function DashboardPage() {
         </div>
 
         {/* Right column */}
-        <div className="col-span-12 lg:col-span-3 flex flex-col gap-2 lg:gap-1.5 lg:min-h-0">
+        <div className="app-frame-col">
           <NotesPanel
-            title="Field Notes"
+            title={UI.notesTitle}
             value={noteInput}
             onChange={setNoteInput}
-            placeholder="Strategic notes for this match…"
+            placeholder={UI.notesPlaceholder}
           />
 
           <EventLogPanel
             events={controlledSession?.events ?? activeSession.events}
-            panelClassName="h-48 sm:h-64 lg:flex-1 lg:h-auto"
-            emptyMessage="Score zones to build the live event log"
+            panelClassName="app-frame-fill min-h-48"
+            emptyMessage={UI.noEvents}
           />
 
           <button
             type="button"
-            className="w-full text-[10px] text-muted-foreground border border-border/70 rounded-lg py-2 font-mono tracking-wide uppercase hover:text-foreground hover:bg-muted/30 transition-colors shrink-0"
+            className="w-full type-mono-caption text-muted-foreground border border-border/70 rounded-lg py-2 uppercase hover:text-foreground hover:bg-muted/30 transition-colors shrink-0"
             onClick={() => setHistoryOpen(!historyOpen)}
           >
-            {historyOpen ? "Hide history" : "Session history"} ({historySessions.length})
+            {historyOpen ? UI.hideHistory : UI.sessionHistory} ({historySessions.length})
           </button>
 
           {historyOpen && (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-2">
-              <p className="text-[9px] text-muted-foreground uppercase tracking-wider font-semibold mb-1.5 px-0.5">
+            <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
+              <p className="type-caption text-muted-foreground uppercase font-semibold mb-1.5 px-0.5">
                 Saved sessions
               </p>
               <div className="overflow-x-auto pb-1">
@@ -1023,18 +1023,18 @@ export default function DashboardPage() {
                       key={session.id}
                       type="button"
                       onClick={() => loadSession(session.id)}
-                      className={`w-[200px] p-2 rounded-lg border text-left text-[10px] transition-colors shrink-0 ${
+                      className={`w-[200px] p-2 rounded-lg border border-border/70 text-left type-caption transition-colors shrink-0 ${
                         activeSession.id === session.id
                           ? "border-primary bg-primary/5"
-                          : "border-border/60 bg-card hover:bg-muted/30"
+                          : "bg-card hover:bg-muted/30"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono font-semibold text-primary truncate">
+                        <span className="type-mono-caption font-semibold text-primary truncate">
                           {session.matchId}
                         </span>
                         <span
-                          className={`text-[8px] font-bold uppercase shrink-0 ${
+                          className={`type-micro font-bold uppercase shrink-0 ${
                             session.court === "red" ? "text-red-500" : "text-blue-500"
                           }`}
                         >
@@ -1043,7 +1043,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex gap-1 mt-1">
                         <span
-                          className={`text-[7px] font-bold px-1 py-px rounded border ${
+                          className={`type-micro font-bold px-1 py-px rounded border ${
                             courts?.red && sessionHasTeam(courts.red)
                               ? "bg-red-500/10 text-red-600 border-red-500/25"
                               : "border-dashed border-red-500/30 text-red-500/70"
@@ -1055,7 +1055,7 @@ export default function DashboardPage() {
                             : "OPEN"}
                         </span>
                         <span
-                          className={`text-[7px] font-bold px-1 py-px rounded border ${
+                          className={`type-micro font-bold px-1 py-px rounded border ${
                             courts?.blue && sessionHasTeam(courts.blue)
                               ? "bg-blue-500/10 text-blue-600 border-blue-500/25"
                               : "border-dashed border-blue-500/30 text-blue-500/70"

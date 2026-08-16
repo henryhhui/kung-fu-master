@@ -46,7 +46,7 @@ export function CourtSideToggle({
               "font-bold uppercase transition-colors disabled:opacity-50",
               isPill
                 ? cn(
-                    "flex-1 rounded-md py-2 text-[10px]",
+                    "flex-1 rounded-md py-2 type-caption",
                     active
                       ? side === "red"
                         ? "bg-red-600 text-white shadow-sm"
@@ -54,7 +54,7 @@ export function CourtSideToggle({
                       : "text-muted-foreground hover:text-foreground",
                   )
                 : cn(
-                    "px-3 py-1.5 text-[10px]",
+                    "px-3 py-1.5 type-caption",
                     active
                       ? side === "red"
                         ? "bg-red-500 text-white"

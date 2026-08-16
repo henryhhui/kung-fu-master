@@ -21,7 +21,7 @@ export function SpearheadRackStrip({ states = [], court, className = "" }: Spear
         return (
           <div
             key={index}
-            className={`h-6 w-9 rounded border flex items-center justify-center text-[8px] font-bold font-mono ${
+            className={`h-6 w-9 rounded border flex items-center justify-center type-micro font-bold font-mono ${
               picked ? pickedClass : "bg-muted/30 border-border/50 text-muted-foreground/50"
             }`}
           >

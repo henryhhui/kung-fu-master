@@ -34,17 +34,17 @@ export function KeyTimingAveragesTable({ sessions }: KeyTimingAveragesTableProps
   if (!hasData) return null;
 
   return (
-    <div className="border border-border/70 rounded-xl overflow-hidden bg-card shadow-sm">
-      <div className="px-3 py-2 border-b border-border/50 bg-muted/25 flex items-center justify-between gap-2">
+    <div className="border border-border/70 rounded-lg overflow-hidden bg-card shadow-sm">
+      <div className="px-2.5 py-2 border-b border-border/50 bg-muted/25 flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-[0.08em] font-mono text-primary">
+          <h3 className="type-heading font-mono text-primary">
             Key Timing Averages
           </h3>
         </div>
         <button
           type="button"
           onClick={() => setMode((m) => (m === "absolute" ? "interval" : "absolute"))}
-          className="flex items-center gap-1 text-[9px] font-mono px-2 py-1 rounded border border-primary/30 bg-primary/5 text-primary hover:bg-primary/10"
+          className="flex items-center gap-1 type-mono-micro px-2 py-1 rounded border border-primary/30 bg-primary/5 text-primary hover:bg-primary/10"
         >
           {mode === "absolute" ? (
             <>
@@ -58,7 +58,7 @@ export function KeyTimingAveragesTable({ sessions }: KeyTimingAveragesTableProps
         </button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-[10px]">
+        <table className="w-full type-caption">
           <thead className="bg-muted/20 text-muted-foreground uppercase font-mono">
             <tr>
               <th className="text-left px-2 py-2">Milestone</th>

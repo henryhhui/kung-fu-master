@@ -12,34 +12,34 @@ export type ForestBlockLabelSize = "sm" | "md" | "lg" | "xl" | "dashboard";
 
 const LABEL_SIZE = {
   sm: {
-    scroll: "text-[8px]",
-    index: "text-[6px]",
+    scroll: "type-micro",
+    index: "type-micro",
     indexCorner: "bottom-0.5 right-0.5",
     bar: "h-0.5",
   },
   md: {
-    scroll: "text-[9px]",
-    index: "text-[7px]",
+    scroll: "type-micro",
+    index: "type-micro",
     indexCorner: "bottom-0.5 right-0.5",
     bar: "h-0.5 sm:h-1",
   },
   lg: {
-    scroll: "text-[11px]",
-    index: "text-[8px]",
+    scroll: "type-caption",
+    index: "type-micro",
     indexCorner: "bottom-0.5 right-0.5",
-    bar: "h-1",
+    bar: "h-0.5",
   },
   xl: {
-    scroll: "text-xs sm:text-sm",
-    index: "text-[8px] sm:text-[9px]",
+    scroll: "type-body sm:type-ui",
+    index: "type-micro",
     indexCorner: "bottom-1 right-1",
     bar: "h-1",
   },
   dashboard: {
-    scroll: "text-xs sm:text-sm",
-    index: "text-[8px] sm:text-[9px]",
-    indexCorner: "bottom-1 right-1.5",
-    bar: "h-1 sm:h-1.5",
+    scroll: "type-ui font-bold",
+    index: "type-micro font-semibold",
+    indexCorner: "bottom-0.5 right-1",
+    bar: "h-0.5",
   },
 } as const;
 
@@ -67,13 +67,17 @@ export function ForestBlockLabels({
     <>
       {scrollLabel && (
         <span
-          className={`relative z-10 font-black text-white leading-none select-none ${styles.scroll}`}
+          className={`relative z-10 text-white leading-none select-none ${styles.scroll} ${
+            size === "dashboard" ? "font-bold" : "font-black"
+          }`}
         >
           {scrollLabel}
         </span>
       )}
       <span
-        className={`absolute ${styles.indexCorner} z-10 font-mono font-black text-white leading-none select-none ${TEXT_SHADOW} ${styles.index}`}
+        className={`absolute ${styles.indexCorner} z-10 font-mono text-white leading-none select-none ${TEXT_SHADOW} ${styles.index} ${
+          size === "dashboard" ? "font-semibold opacity-90" : "font-black"
+        }`}
       >
         {blockNumber}
       </span>
@@ -84,7 +88,7 @@ export function ForestBlockLabels({
         />
       )}
       {collected && (
-        <span className="absolute inset-0 z-20 bg-black/35 rounded-[inherit] flex items-center justify-center text-[7px]">
+        <span className="absolute inset-0 z-20 bg-black/35 rounded-[inherit] flex items-center justify-center type-micro">
           ✓
         </span>
       )}

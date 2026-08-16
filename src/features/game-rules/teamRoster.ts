@@ -124,6 +124,14 @@ export function formatTeamShortLabel(value: string | undefined): string {
   return team.shortName;
 }
 
+/** Compact scoreboard label with country flag (e.g. 🇭🇰 HKU). */
+export function formatTeamShortLabelWithFlag(value: string | undefined): string {
+  if (!value?.trim()) return "TBD";
+  const team = findTeam(value);
+  if (!team) return formatTeamShortLabel(value);
+  return `${team.flag} ${team.shortName}`;
+}
+
 export function teamSelectPayload(value: string) {
   const roster = findTeam(value);
   return {

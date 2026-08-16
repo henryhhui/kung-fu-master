@@ -9,7 +9,7 @@ export const R2_EXIT_ZONE_LABEL = "▲ R2 EXIT ZONE ▲";
 export const R2_ENTRANCE_ZONE_LABEL = "▲ R2 ENTRANCE ZONE ▲";
 
 const R2_ZONE_LABEL_CLASS =
-  "shrink-0 text-center py-0.5 text-[8px] font-bold tracking-widest font-mono text-muted-foreground/40 uppercase select-none";
+  "shrink-0 text-center py-0.5 type-micro font-bold tracking-widest font-mono text-muted-foreground/40 uppercase select-none";
 
 function R2ZoneBanner({ label }: { label: string }) {
   return <div className={R2_ZONE_LABEL_CLASS}>{label}</div>;
@@ -22,9 +22,9 @@ interface ForestMapWithR2ZonesProps {
 
 export function ForestMapWithR2Zones({ children, className }: ForestMapWithR2ZonesProps) {
   return (
-    <div className={cn("flex flex-col gap-0.5 w-full min-h-0", className)}>
+    <div className={cn("flex flex-1 flex-col gap-0.5 w-full min-h-0", className)}>
       <R2ZoneBanner label={R2_EXIT_ZONE_LABEL} />
-      {children}
+      <div className="flex-1 min-h-0 flex flex-col">{children}</div>
       <R2ZoneBanner label={R2_ENTRANCE_ZONE_LABEL} />
     </div>
   );

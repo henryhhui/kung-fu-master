@@ -6,6 +6,7 @@
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
 import { Badge } from "@/components/ui/badge";
 import { Cloud, CloudOff, Loader2 } from "lucide-react";
+import { UI } from "@/lib/uiCopy";
 
 const STATUS_CONFIG: Record<
   SyncStatus,
@@ -31,7 +32,7 @@ const STATUS_CONFIG: Record<
 function buildHint(status: SyncStatus, hint?: string | null): string | undefined {
   if (hint) return hint;
   if (status === "offline") {
-    return "Cloud not connected. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.";
+    return UI.cloudRequired;
   }
   return undefined;
 }
@@ -51,7 +52,7 @@ export function CloudSyncBadge({
     <Badge
       variant="outline"
       title={title}
-      className={`text-[9px] h-5 px-1.5 gap-1 font-mono shrink-0 cursor-help ${config.className}`}
+      className={`type-micro h-5 px-1.5 gap-1 font-mono shrink-0 cursor-help ${config.className}`}
     >
       <Icon className={`h-3 w-3 ${status === "connecting" ? "animate-spin" : ""}`} />
       {config.label}

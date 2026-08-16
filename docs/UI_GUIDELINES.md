@@ -7,10 +7,19 @@ Consistent patterns across Kung Fu Master pages.
 | Page | Shell | Header |
 |------|-------|--------|
 | Dashboard | `glass-surface` full viewport + `DashboardHeader` | Match id, court switch, join, recorder |
-| Summary | `PageShell` + `PageHeader` | Back → Dashboard; section toolbar |
+| Summary | `PageShell` + `PageHeader` | Back → Dashboard; nav toolbar; filters in main |
 | Forest catalog | `PageShell` + `PageHeader` | Back → Summary |
 | Team planner | `PageShell` + `PageHeader` | Back → Summary |
-| Login (gate) | Standalone hero + `glass-panel` form | Logo + `CloudSyncBadge` only |
+| Login (gate) | Left brand + right form (`100dvh`, scroll only if needed) | Logo + sync; **Kung Fu Master** / `@HKU Robocon 2026`; match mode on new |
+
+
+
+### Logging mode
+
+- Set on **Login** when starting a new match
+- Change mid-match on the **Scoreboard** panel (not the header)
+- Filter on **Summary** (section / mode / team bar under the page header)
+- Values: `local` \| `practice` \| `international` (default for new matches: international)
 
 ### Analytics page layout
 
@@ -31,7 +40,7 @@ All non-dashboard routes use the same structure:
 |-------|-------------------|
 | `/summary` | Match Summary |
 | `/forest-layouts` | Zone 2 — Meihua Forest Catalog |
-| `/team-layouts` | Team Forest Planner |
+| `/team-layouts` | Forest planner |
 
 ## Shared components
 
@@ -44,12 +53,20 @@ All non-dashboard routes use the same structure:
 
 ## Typography scale
 
+Use shared classes from `index.css` (DM Sans / IBM Plex Mono):
+
 | Use | Class |
 |-----|-------|
-| Zone titles | `text-[10px] font-bold uppercase tracking-wider` |
-| Micro labels | `text-[8px]` – `text-[9px] font-mono uppercase` |
-| Body in forms | `text-xs` / `text-[10px]` |
-| Scores | `text-2xl font-black tabular-nums` |
+| Micro labels | `type-micro` / `type-mono-micro` |
+| Captions | `type-caption` / `type-mono-caption` |
+| Body / buttons / inputs | `type-body` |
+| UI titles / loading | `type-ui` |
+| Zone headings | `type-heading` |
+| Scores / timers | `type-score` / `type-timer` / `type-display` |
+| Login hero | `type-hero` / `type-hero-sub` |
+
+Loading screens use `LoadingState` (`type-ui` message + optional `type-caption` hint).
+Empty states use `empty-state-title` (`type-ui`) + `empty-state-copy` (`type-body`).
 
 ## Court colours
 
@@ -77,7 +94,7 @@ Event log format: `Zone N · description` via `matchEvents.ts` describers.
 | Summary | Team / Forest | Toolbar buttons |
 | Forest / Team | Summary | `PageHeader` back |
 
-Summary deep links: `/summary?section=history&match=KFQ-…`
+Summary deep links: `/summary?section=history&match=KFM-…`
 
 ## Dashboard zone panels
 

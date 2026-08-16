@@ -2,8 +2,8 @@
  * Match session state — Supabase cloud sync with Realtime.
  *
  * Collaborative model:
- * - Shared `matchId` (e.g. KFQ-260611-01) links two recorders.
- * - Red recorder → row id `KFQ-260611-01__red`, Blue → `KFQ-260611-01__blue`.
+ * - Shared `matchId` (e.g. KFM-260611-01) links two recorders.
+ * - Red recorder → row id `KFM-260611-01__red`, Blue → `KFM-260611-01__blue`.
  * - Zone 3 arena (by cell index) and timer sync live between browsers.
  * - Spearhead rack is per-court (shared physical rack shown with opponent picks grayed).
  */
@@ -37,6 +37,9 @@ import { recordersForClaimedCourt, replaceRecorderName } from "@/features/match/
 import { getRecorderProfile, isRecorderVerified, saveRecorderProfile } from "@/lib/recorderProfile";
 import { getPersistedActiveSessionId, getPersistedControlledSessionId, getPersistedSessionRestoreId, persistActiveSessionId, persistControlledSessionId } from "@/lib/activeSessionStorage";
 import { resetMatchTimerState, endMatchClock } from "@/features/match-timer/matchTimerState";
+import type { LoggingMode } from "@/features/match/loggingMode";
+import { getLoggingModePreference, saveLoggingModePreference } from "@/lib/loggingModePreference";
+import { UI } from "@/lib/uiCopy";
 
 export type SyncStatus = "offline" | "connecting" | "live";
 
@@ -317,18 +320,22 @@ function useMatchSessionState() {
 
   /** Host: create a new match on the chosen court (generates match id if omitted). */
   const createMatch = useCallback(
-    async (court: CourtSide, recorder?: string, matchId?: string) => {
+    async (court: CourtSide, recorder?: string, matchId?: string, mode?: LoggingMode) => {
       if (!isSupabaseEnabled()) {
         setSyncStatus("offline");
         setSyncHint("Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local");
         return { ok: false as const, reason: "Cloud database not configured." };
       }
 
+      const loggingMode = mode ?? getLoggingModePreference();
+      saveLoggingModePreference(loggingMode);
+
       const usedMatchIds = await collectUsedMatchIds();
       const session = createSession({
         court,
         recorder,
         matchId: matchId ?? generateMatchId(usedMatchIds),
+        mode: loggingMode,
         existingSessions: sessionsRef.current,
       });
 
@@ -803,7 +810,7 @@ function useMatchSessionState() {
         if (matchAlreadyStarted) {
           return {
             ok: false as const,
-            reason: "Other court is not set up for this match yet.",
+            reason: UI.otherCourtMissing,
           };
         }
 
@@ -974,6 +981,24 @@ function useMatchSessionState() {
     [patchSessionById],
   );
 
+  const updateSessionNotes = useCallback(
+    (sessionId: string, notes: string) => {
+      patchSessionById(sessionId, { notes });
+    },
+    [patchSessionById],
+  );
+
+  const updateLoggingMode = useCallback(
+    (mode: LoggingMode) => {
+      saveLoggingModePreference(mode);
+      const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
+      if (!current) return;
+      if (current.mode === mode) return;
+      updateActiveSession({ ...current, mode }, { syncShared: true });
+    },
+    [updateActiveSession],
+  );
+
   return {
     sessions,
     activeSession,
@@ -998,6 +1023,7 @@ function useMatchSessionState() {
     applyWritablePatch,
     updateNotes,
     updateMetadata,
+    updateLoggingMode,
     updateForestBlock,
     updateRecorderName,
     finishMatch,
@@ -1005,6 +1031,7 @@ function useMatchSessionState() {
     patchSessionById,
     updateSessionTeam,
     updateSessionEventTime,
+    updateSessionNotes,
   };
 }
 

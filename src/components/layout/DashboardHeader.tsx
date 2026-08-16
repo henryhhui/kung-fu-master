@@ -2,8 +2,8 @@
  * Dashboard top bar — mobile-friendly, read-only match ID, join by ID.
  */
 
-import { useEffect, useState } from "react";
-import { BarChart2, Check, LogIn, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BarChart2, Check, Copy, LogIn, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
@@ -12,6 +12,7 @@ import { COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT } from "@/features/game-ru
 import { getSessionRecorderNames } from "@/features/match/recorders";
 import { getRecorderProfile } from "@/lib/recorderProfile";
 import { DEFAULT_MATCH_ID_HINT } from "@/features/match/ids";
+import { UI } from "@/lib/uiCopy";
 import { cn } from "@/lib/utils";
 
 interface DashboardHeaderProps {
@@ -55,6 +56,8 @@ export function DashboardHeader({
   const [joinCourt, setJoinCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [editingRecorder, setEditingRecorder] = useState(false);
   const [recorderDraft, setRecorderDraft] = useState("");
+  const [idCopied, setIdCopied] = useState(false);
+  const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recorder =
     getRecorderProfile()?.name ?? getSessionRecorderNames(activeSession)[0] ?? "—";
 
@@ -63,6 +66,23 @@ export function DashboardHeader({
       setRecorderDraft(recorder === "—" ? "" : recorder);
     }
   }, [recorder, editingRecorder]);
+
+  useEffect(() => {
+    return () => {
+      if (copyResetRef.current) clearTimeout(copyResetRef.current);
+    };
+  }, []);
+
+  const copyMatchId = async () => {
+    try {
+      await navigator.clipboard.writeText(activeSession.matchId);
+      setIdCopied(true);
+      if (copyResetRef.current) clearTimeout(copyResetRef.current);
+      copyResetRef.current = setTimeout(() => setIdCopied(false), 1400);
+    } catch {
+      /* clipboard may be blocked */
+    }
+  };
 
   const startRecorderEdit = () => {
     setRecorderDraft(recorder === "—" ? "" : recorder);
@@ -92,16 +112,32 @@ export function DashboardHeader({
   return (
     <header className="glass-header relative">
       <div className="px-2 sm:px-3 py-2 flex items-center gap-2 min-w-0">
-        <a href={basePath} className="flex items-center gap-2 shrink-0 min-w-0">
-          <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-8 sm:h-9 w-auto shrink-0" />
-          <span className="font-bold text-sm text-foreground truncate hidden sm:inline">
+        <a href={basePath} className="flex items-center gap-1.5 shrink-0 min-w-0">
+          <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-7 w-auto shrink-0" />
+          <span className="type-label font-semibold tracking-tight text-foreground truncate hidden sm:inline">
             HKU Robocon
           </span>
         </a>
 
-        <span className="font-mono text-[10px] sm:text-[11px] text-primary border border-primary/30 px-1.5 py-0.5 rounded truncate min-w-0">
-          {activeSession.matchId}
-        </span>
+        <button
+          type="button"
+          onClick={() => void copyMatchId()}
+          title={idCopied ? "Copied" : "Copy match ID"}
+          className={cn(
+            "inline-flex items-center gap-1 min-w-0 max-w-[min(100%,14rem)] font-mono type-caption sm:type-label",
+            "border border-primary/30 px-1.5 py-0.5 rounded text-primary",
+            "hover:border-primary/55 hover:bg-primary/5 transition-colors",
+            idCopied && "border-emerald-500/45 text-emerald-700 bg-emerald-500/10",
+          )}
+        >
+          <span className="truncate">{activeSession.matchId}</span>
+          {idCopied ? (
+            <Check className="h-3 w-3 shrink-0" aria-hidden />
+          ) : (
+            <Copy className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+          )}
+          <span className="sr-only">{idCopied ? "Copied" : "Copy match ID"}</span>
+        </button>
 
         <CloudSyncBadge status={syncStatus} hint={syncHint} />
       </div>
@@ -121,7 +157,7 @@ export function DashboardHeader({
                 value={recorderDraft}
                 onChange={(event) => setRecorderDraft(event.target.value)}
                 placeholder="Recorder name"
-                className="h-7 w-[120px] sm:w-[140px] px-1.5 text-[10px] glass-input"
+                className="h-7 w-[120px] sm:w-[140px] px-1.5 type-caption glass-input"
                 aria-label="Recorder name"
                 autoFocus
               />
@@ -145,7 +181,7 @@ export function DashboardHeader({
           ) : (
             <Badge
               variant="secondary"
-              className="text-[9px] h-5 shrink-0 max-w-[180px] cursor-pointer hover:bg-secondary/80"
+              className="type-micro h-5 shrink-0 max-w-[180px] cursor-pointer hover:bg-secondary/80"
               onClick={startRecorderEdit}
               title="Edit recorder name"
             >
@@ -170,7 +206,7 @@ export function DashboardHeader({
                       : "transparent",
                 }}
                 className={cn(
-                  "relative text-[9px] px-2.5 py-1 border font-bold disabled:opacity-50",
+                  "relative type-micro px-2.5 py-1 border font-bold disabled:opacity-50",
                   side === "blue" ? "rounded-l" : "rounded-r",
                   viewCourt === side
                     ? "text-white border-transparent"
@@ -193,14 +229,6 @@ export function DashboardHeader({
               </button>
             ))}
           </div>
-
-          <Badge
-            variant="outline"
-            className="font-mono text-[9px] shrink-0 cursor-pointer hover:border-primary/50"
-            onClick={() => void navigator.clipboard.writeText(activeSession.matchId)}
-          >
-            Copy ID ⧉
-          </Badge>
 
           <form onSubmit={submitJoin} className="flex items-center gap-1 shrink-0 min-w-0">
             <div className="flex shrink-0 rounded border border-border/50 overflow-hidden h-7">
@@ -225,7 +253,7 @@ export function DashboardHeader({
                           ? COURT_RED_RGB
                           : COURT_BLUE_RGB,
                   }}
-                  className="px-1.5 text-[8px] font-bold uppercase min-w-[26px]"
+                  className="px-1.5 type-micro font-bold uppercase min-w-[26px]"
                 >
                   {side[0]}
                 </button>
@@ -236,7 +264,7 @@ export function DashboardHeader({
               value={joinInput}
               onChange={(event) => setJoinInput(event.target.value)}
               placeholder={DEFAULT_MATCH_ID_HINT}
-              className="h-7 w-[80px] sm:w-[96px] px-1.5 text-[10px] font-mono glass-input placeholder:text-muted-foreground/50"
+              className="h-7 w-[7.25rem] sm:w-[8.5rem] px-1.5 type-mono-caption glass-input placeholder:text-muted-foreground/50"
               aria-label="Match ID to join"
             />
             <button
@@ -253,11 +281,11 @@ export function DashboardHeader({
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap sm:justify-end">
           <button type="button" onClick={onNewMatch} className="btn-glass">
             <Plus className="h-3 w-3" />
-            <span>New match</span>
+            <span>{UI.newMatch}</span>
           </button>
           <button type="button" onClick={onOpenSummary} className="btn-glass">
             <BarChart2 className="h-3 w-3" />
-            <span>Summary</span>
+            <span>{UI.summaryNav}</span>
           </button>
           <button type="button" onClick={onReset} className="btn-glass-danger-labeled">
             <Trash2 className="h-3 w-3" />
@@ -267,10 +295,7 @@ export function DashboardHeader({
       </div>
 
       {joinError && (
-        <div
-          role="alert"
-          className="mx-2 sm:mx-3 mb-2 text-[10px] sm:text-[11px] text-destructive bg-destructive/5 border border-destructive/25 rounded-lg px-3 py-2 leading-snug"
-        >
+        <div role="alert" className="mx-2 sm:mx-3 mb-2 alert-banner">
           {joinError}
         </div>
       )}

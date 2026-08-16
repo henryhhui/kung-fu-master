@@ -1,9 +1,9 @@
 /**
- * Zone 2 forest layout catalog — all rulebook-valid KFS placements (3×R1, 4×R2, 1×Fake).
+ * Zone 2 forest layout catalog — all rulebook-valid opponent KFS placements.
  *
- * Rules (ABU Robocon 2026 §3.3.3–3.3.5, §4.1.4):
- * - 3× R1 KFS on pathway blocks (not interior blocks 5 & 8)
- * - 4× R2 KFS on any remaining forest blocks
+ * Rules (ABU Robocon 2026 §3.3.3–3.3.5, §4.1):
+ * - 3× R1 KFS on pathway / boundary blocks (not interior blocks 5 & 8)
+ * - 4× R2 KFS on any remaining vacant forest blocks
  * - 1× Fake KFS on any remaining block except entrance blocks 1–3
  *
  * Total valid combinations: 57,960 — each assigned ID `Z2-00001` … `Z2-57960`.
