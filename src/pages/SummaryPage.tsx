@@ -109,6 +109,8 @@ function SessionRow({
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const recorderNames = getCourtRecorderNames(session, sibling);
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
+  const teamLocked =
+    Boolean(session.matchFinished) || !(session.matchTimer?.isPrepPhase ?? true);
 
   useEffect(() => {
     setNotesDraft(session.notes);
@@ -129,8 +131,12 @@ function SessionRow({
             <Select
               value={session.team ?? session.university ?? ""}
               onValueChange={onTeamChange}
+              disabled={teamLocked}
             >
-              <SelectTrigger className="h-8 type-body font-semibold glass-input max-w-full">
+              <SelectTrigger
+                className={`h-8 type-body font-semibold glass-input max-w-full${teamLocked ? " opacity-70" : ""}`}
+                title={teamLocked ? UI.lockedAfterStart : undefined}
+              >
                 <SelectValue placeholder={UI.selectTeam} />
               </SelectTrigger>
               <SelectContent>

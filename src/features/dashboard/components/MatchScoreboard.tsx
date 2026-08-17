@@ -226,8 +226,13 @@ export function MatchScoreboard({
   const iAmHost = controlledCourt === hostCourt;
   const opponentSession = controlledCourt === "red" ? blueSession : redSession;
   const opponentTeam = opponentSession?.team ?? opponentSession?.university ?? "";
+  /** Team + mode lock once prep ends (match phase / GO / 3-min clock). */
+  const setupLocked =
+    Boolean(controlledSession.matchFinished) ||
+    !(controlledSession.matchTimer?.isPrepPhase ?? true);
 
   const handleTeamChange = (value: string) => {
+    if (setupLocked) return;
     if (value === "none") {
       onTeamChange({ ...clearTeamPayload(), teamSelectedAt: undefined });
       return;
@@ -263,10 +268,12 @@ export function MatchScoreboard({
       <div className="rounded-lg border border-border/60 bg-muted/20 p-1.5 space-y-1">
         <div className="type-micro uppercase tracking-widest text-muted-foreground font-mono px-0.5">
           {UI.loggingMode}
+          {setupLocked ? ` · ${UI.lockedAfterStart}` : ""}
         </div>
         <LoggingModeToggle
           value={normalizeLoggingMode(controlledSession.mode ?? activeSession.mode)}
           onChange={onLoggingModeChange}
+          disabled={setupLocked}
           className="w-full [&>button]:flex-1"
           aria-label={UI.loggingMode}
         />
@@ -275,12 +282,18 @@ export function MatchScoreboard({
       <div className="rounded-lg border border-border/60 bg-muted/20 p-1.5 space-y-1.5">
         <div className="type-micro uppercase tracking-widest text-muted-foreground font-mono px-0.5">
           Your team · <span className="font-bold">{controlledCourt}</span>
+          {setupLocked ? ` · ${UI.lockedAfterStart}` : ""}
         </div>
-        <Select value={controlledTeam || "none"} onValueChange={handleTeamChange}>
+        <Select
+          value={controlledTeam || "none"}
+          onValueChange={handleTeamChange}
+          disabled={setupLocked}
+        >
           <SelectTrigger
             className={cn(
               "h-7 type-caption bg-background",
-              !hasControlledTeam && "border-amber-500/40 text-amber-900",
+              !hasControlledTeam && !setupLocked && "border-amber-500/40 text-amber-900",
+              setupLocked && "opacity-70",
             )}
           >
             <SelectValue placeholder={UI.selectTeam} />

@@ -28,6 +28,7 @@ export const UI = {
   teamFilter: "Filter team",
   allModes: "All modes",
   loggingMode: "Match mode",
+  lockedAfterStart: "locked",
   modeFilter: "Filter mode",
   searchMatches: "Search matches…",
 

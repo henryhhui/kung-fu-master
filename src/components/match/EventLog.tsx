@@ -40,6 +40,7 @@ export function EventLog({
   const listRef = useRef<HTMLDivElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTime, setDraftTime] = useState("");
+  const [timeEditInvalid, setTimeEditInvalid] = useState(false);
   const ordered = useMemo(
     () =>
       [...events].sort((a, b) => {
@@ -57,13 +58,24 @@ export function EventLog({
     listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [ordered.length, ordered[0]?.id, autoScroll]);
 
-  const commitTimeEdit = (eventId: string) => {
-    const parsed = parseMatchTimeInput(draftTime);
-    if (parsed !== null && onEventTimeChange) {
-      onEventTimeChange(eventId, parsed);
-    }
+  const cancelTimeEdit = () => {
     setEditingId(null);
     setDraftTime("");
+    setTimeEditInvalid(false);
+  };
+
+  /** Save only when MM:SS(.CS) parses to a valid match time; otherwise stay editing. */
+  const commitTimeEdit = (eventId: string) => {
+    const parsed = parseMatchTimeInput(draftTime);
+    if (parsed === null) {
+      setTimeEditInvalid(true);
+      return;
+    }
+    const original = events.find((event) => event.id === eventId)?.matchTime;
+    if (onEventTimeChange && parsed !== original) {
+      onEventTimeChange(eventId, parsed);
+    }
+    cancelTimeEdit();
   };
 
   if (ordered.length === 0) {
@@ -96,17 +108,27 @@ export function EventLog({
                 <input
                   type="text"
                   value={draftTime}
-                  onChange={(e) => setDraftTime(e.target.value)}
+                  onChange={(e) => {
+                    setDraftTime(e.target.value);
+                    setTimeEditInvalid(false);
+                  }}
                   onBlur={() => commitTimeEdit(event.id)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") commitTimeEdit(event.id);
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      commitTimeEdit(event.id);
+                    }
                     if (e.key === "Escape") {
-                      setEditingId(null);
-                      setDraftTime("");
+                      e.preventDefault();
+                      cancelTimeEdit();
                     }
                   }}
-                  placeholder="M:SS.CS"
-                  className="w-full h-6 px-0.5 type-mono-micro text-right border rounded bg-background"
+                  placeholder="MM:SS.CS"
+                  aria-invalid={timeEditInvalid}
+                  title={timeEditInvalid ? "Use MM:SS or MM:SS.CS (0:00–3:00)" : "Match time"}
+                  className={`w-full h-6 px-0.5 type-mono-micro text-right border rounded bg-background ${
+                    timeEditInvalid ? "border-red-500 text-red-700" : "border-border"
+                  }`}
                   autoFocus
                 />
               ) : (
@@ -117,6 +139,7 @@ export function EventLog({
                     if (!editable || !onEventTimeChange) return;
                     setEditingId(event.id);
                     setDraftTime(formatMatchTime(event.matchTime));
+                    setTimeEditInvalid(false);
                   }}
                   className={`type-mono-caption tabular-nums block leading-tight w-full text-right ${
                     editable ? "text-primary hover:underline cursor-pointer" : "text-muted-foreground cursor-default"

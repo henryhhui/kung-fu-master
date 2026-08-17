@@ -10,7 +10,7 @@
 
 import { createContext, useContext, createElement, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import type { ArenaTeam, CourtSide, ForestBlock, MatchSession, TimeEvent } from "@/features/match/types";
-import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
+import { DEFAULT_COURT, MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
 import { clearTeamPayload, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
 import {
   createSession,
@@ -87,8 +87,11 @@ function useMatchSessionState() {
   const syncStatusRef = useRef<SyncStatus>(syncStatus);
   const hydrateInFlightRef = useRef(false);
   /** Debounce rapid zone clicks into fewer Supabase upserts. */
-  const pendingPersistRef = useRef<Map<string, { session: MatchSession; syncShared: boolean }>>(new Map());
+  const pendingPersistRef = useRef<Map<string, { session: MatchSession; syncShared: boolean; writeSeq: number }>>(new Map());
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localWriteSeqRef = useRef(0);
+  const latestWriteSeqByIdRef = useRef<Map<string, number>>(new Map());
+  const ackedWriteSeqByIdRef = useRef<Map<string, number>>(new Map());
   const [sessionBootstrapComplete, setSessionBootstrapComplete] = useState(false);
   const [controlledSessionId, setControlledSessionId] = useState<string | null>(() =>
     getPersistedControlledSessionId(),
@@ -187,24 +190,32 @@ function useMatchSessionState() {
     }
     const pending = Array.from(pendingPersistRef.current.values());
     pendingPersistRef.current.clear();
-    for (const { session, syncShared } of pending) {
-      void persistSessionRemote(session);
+    for (const { session, syncShared, writeSeq } of pending) {
+      void persistSessionRemote(session).then((result) => {
+        if (result.ok) {
+          const acked = ackedWriteSeqByIdRef.current.get(session.id) ?? 0;
+          if (writeSeq >= acked) {
+            ackedWriteSeqByIdRef.current.set(session.id, writeSeq);
+          }
+        }
+      });
       if (syncShared) void syncSharedFieldsToSibling(session);
     }
   }, [persistSessionRemote, syncSharedFieldsToSibling]);
 
   const schedulePersist = useCallback(
-    (session: MatchSession, syncShared: boolean) => {
+    (session: MatchSession, syncShared: boolean, writeSeq: number) => {
       const previous = pendingPersistRef.current.get(session.id);
       pendingPersistRef.current.set(session.id, {
         session,
         syncShared: Boolean(previous?.syncShared) || syncShared,
+        writeSeq: Math.max(previous?.writeSeq ?? 0, writeSeq),
       });
       if (persistTimerRef.current != null) clearTimeout(persistTimerRef.current);
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null;
         flushPendingPersists();
-      }, 200);
+      }, 80);
     },
     [flushPendingPersists],
   );
@@ -262,9 +273,14 @@ function useMatchSessionState() {
           setSessions((previous) => {
             const existing = previous.find((entry) => entry.id === incoming.id);
             const controlledId = getPersistedControlledSessionId();
+            const latestWrite = latestWriteSeqByIdRef.current.get(incoming.id) ?? 0;
+            const ackedWrite = ackedWriteSeqByIdRef.current.get(incoming.id) ?? 0;
+            const hasUnackedLocalWrites = latestWrite > ackedWrite;
             const mergedIncoming = existing
               ? incoming.id === controlledId
-                ? mergeSessionFromRemote(existing, incoming)
+                ? mergeSessionFromRemote(existing, incoming, {
+                    preferLocalShared: hasUnackedLocalWrites || pendingPersistRef.current.has(incoming.id),
+                  })
                 : mergeOpponentSessionFromRemote(existing, incoming)
               : incoming;
             const next = upsertSessionsList(previous, mergedIncoming);
@@ -282,7 +298,24 @@ function useMatchSessionState() {
             if (mergedIncoming.matchId === current.matchId && mergedIncoming.court !== current.court) {
               const red = next.find((entry) => entry.matchId === current.matchId && entry.court === "red");
               const blue = next.find((entry) => entry.matchId === current.matchId && entry.court === "blue");
-              const merged = mergeSharedFields(current, pickSharedFields(mergedIncoming));
+              // Opponent row update — take their shared fields, but keep our arena cells if we still have unacked local writes.
+              const preferLocalShared =
+                (latestWriteSeqByIdRef.current.get(current.id) ?? 0) >
+                  (ackedWriteSeqByIdRef.current.get(current.id) ?? 0) ||
+                pendingPersistRef.current.has(current.id);
+              const sharedFromOpponent = pickSharedFields(mergedIncoming);
+              const merged = mergeSharedFields(current, {
+                ...sharedFromOpponent,
+                tttGrid: preferLocalShared
+                  ? current.tttGrid.map((cell, index) => {
+                      const remoteCell = mergedIncoming.tttGrid[index] ?? null;
+                      if (cell === remoteCell) return cell;
+                      if (cell == null) return remoteCell;
+                      if (remoteCell == null) return cell;
+                      return cell;
+                    }) as MatchSession["tttGrid"]
+                  : sharedFromOpponent.tttGrid,
+              });
               const matchTimer = resolveMatchTimerHost(red, blue, merged.matchTimer);
               const withOpponent = {
                 ...merged,
@@ -321,6 +354,9 @@ function useMatchSessionState() {
    */
   const updateActiveSession = useCallback(
     (updated: MatchSession, options?: { syncShared?: boolean }) => {
+      const writeSeq = ++localWriteSeqRef.current;
+      latestWriteSeqByIdRef.current.set(updated.id, writeSeq);
+
       const nextSessions = upsertSessionsList(sessionsRef.current, updated);
       // Keep ref in sync immediately so back-to-back updates don't overwrite each other.
       sessionsRef.current = nextSessions;
@@ -347,7 +383,9 @@ function useMatchSessionState() {
       }
 
       if (isSupabaseEnabled()) {
-        schedulePersist(updated, options?.syncShared !== false);
+        schedulePersist(updated, options?.syncShared !== false, writeSeq);
+      } else {
+        ackedWriteSeqByIdRef.current.set(updated.id, writeSeq);
       }
     },
     [schedulePersist],
@@ -722,8 +760,12 @@ function useMatchSessionState() {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
 
-      let matchTimer = current.matchTimer;
       const teamChanging = "team" in data || "university" in data;
+      if (teamChanging && (!(current.matchTimer?.isPrepPhase ?? true) || current.matchFinished)) {
+        return;
+      }
+
+      let matchTimer = current.matchTimer;
 
       if (teamChanging) {
         const hadTeam = sessionHasTeam(current);
@@ -991,6 +1033,7 @@ function useMatchSessionState() {
     (sessionId: string, teamValue: string) => {
       const current = sessionsRef.current.find((entry) => entry.id === sessionId);
       if (!current) return;
+      if (!(current.matchTimer?.isPrepPhase ?? true) || current.matchFinished) return;
 
       const payload = teamValue ? teamSelectPayload(teamValue) : clearTeamPayload();
       if (teamValue) {
@@ -1006,6 +1049,7 @@ function useMatchSessionState() {
 
   const updateSessionEventTime = useCallback(
     (sessionId: string, eventId: string, matchTime: number) => {
+      if (!Number.isFinite(matchTime) || matchTime < 0 || matchTime > MATCH_DURATION_SECONDS) return;
       const current = sessionsRef.current.find((entry) => entry.id === sessionId);
       if (!current) return;
       const events = current.events.map((event) =>
@@ -1025,9 +1069,10 @@ function useMatchSessionState() {
 
   const updateLoggingMode = useCallback(
     (mode: LoggingMode) => {
-      saveLoggingModePreference(mode);
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
+      if (!(current.matchTimer?.isPrepPhase ?? true) || current.matchFinished) return;
+      saveLoggingModePreference(mode);
       if (current.mode === mode) return;
       updateActiveSession({ ...current, mode }, { syncShared: true });
     },

@@ -142,42 +142,57 @@ export function sumEventPoints(events: TimeEvent[]): number {
   return events.reduce((sum, event) => sum + event.points, 0);
 }
 
-function mergeArenaGrid(local: ArenaTeam[], remote: ArenaTeam[]): ArenaTeam[] {
+function mergeArenaGrid(
+  local: ArenaTeam[],
+  remote: ArenaTeam[],
+  preferLocalOnConflict = false,
+): ArenaTeam[] {
   if (remote?.length !== 9) return local;
-  // Shared grid — remote row is authoritative (either recorder may update via sync).
-  return [...remote] as ArenaTeam[];
+  if (local?.length !== 9) return [...remote] as ArenaTeam[];
+  return local.map((localCell, index) => {
+    const remoteCell = remote[index] ?? null;
+    if (localCell === remoteCell) return localCell;
+    if (localCell == null) return remoteCell;
+    if (remoteCell == null) return localCell;
+    return preferLocalOnConflict ? localCell : remoteCell;
+  }) as ArenaTeam[];
 }
 
-/** Merge a realtime row into local state without dropping newer local events. */
-export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession): MatchSession {
+/**
+ * Merge a realtime echo into the court we own.
+ * Per-court gear always keeps local (we are the writer) so stale upserts cannot roll back clicks.
+ * Shared arena grid merges cell-wise; prefer local on conflict while local writes are in flight.
+ */
+export function mergeSessionFromRemote(
+  local: MatchSession,
+  remote: MatchSession,
+  options?: { preferLocalShared?: boolean },
+): MatchSession {
+  const preferLocalShared = options?.preferLocalShared ?? false;
   const events = mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
   const mergedRecorders = normalizeRecorderNames(local.recorders, remote.recorders);
 
   return migrateSession({
     ...mergeSharedFields(local, shared),
-    tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid),
+    tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid, preferLocalShared),
     events,
     totalPoints: sumEventPoints(events),
-    staffStates: remote.staffStates.length === local.staffStates.length ? remote.staffStates : local.staffStates,
-    spearheadStates:
-      remote.spearheadStates.length === local.spearheadStates.length
-        ? remote.spearheadStates
-        : local.spearheadStates,
-    forestBlocks:
-      remote.forestBlocks.length === local.forestBlocks.length
-        ? remote.forestBlocks
-        : local.forestBlocks,
+    // Owned court — never let a stale cloud echo undo zone clicks.
+    staffStates: local.staffStates,
+    spearheadStates: local.spearheadStates,
+    forestBlocks: local.forestBlocks,
     notes: remote.notes.length > local.notes.length ? remote.notes : local.notes,
-    team: remote.team ?? local.team,
-    university: remote.university ?? local.university,
-    robot1: remote.robot1 ?? local.robot1,
-    robot2: remote.robot2 ?? local.robot2,
+    team: local.team ?? remote.team,
+    university: local.university ?? remote.university,
+    robot1: local.robot1 ?? remote.robot1,
+    robot2: local.robot2 ?? remote.robot2,
     matchLabel: remote.matchLabel ?? local.matchLabel,
     opponentTeam: remote.opponentTeam ?? local.opponentTeam,
     opponentScore: remote.opponentScore ?? local.opponentScore,
     recorders: mergedRecorders,
     matchFinished: remote.matchFinished || local.matchFinished,
+    mode: local.mode ?? remote.mode,
   });
 }
 
@@ -187,7 +202,7 @@ export function mergeSessionFromRemote(local: MatchSession, remote: MatchSession
 export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: MatchSession): MatchSession {
   return migrateSession({
     ...remote,
-    tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid),
+    tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid, false),
     recorders: getSessionRecorderNames(remote),
     matchFinished: remote.matchFinished || _local.matchFinished,
   });
