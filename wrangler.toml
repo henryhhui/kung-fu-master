@@ -1,0 +1,7 @@
+# Cloudflare Pages — primary host for Kung Fu Master (SPA).
+# Dashboard: connect this repo, build command `npm run build`, output `dist`.
+# Set build env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+
+name = "kung-fu-master"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
