@@ -2,18 +2,24 @@
  * Supabase env + table names (Vite embeds VITE_* at build time).
  */
 
+function readViteEnv(name: string): string {
+  const value = import.meta.env[name];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** True when both Supabase Vite env vars are non-empty after trim. */
 export function isSupabaseEnabled(): boolean {
-  return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+  return Boolean(readViteEnv("VITE_SUPABASE_URL") && readViteEnv("VITE_SUPABASE_ANON_KEY"));
 }
 
 export const SUPABASE_TABLE =
-  (import.meta.env.VITE_SUPABASE_TABLE_NAME as string | undefined) || "match_sessions";
+  readViteEnv("VITE_SUPABASE_TABLE_NAME") || "match_sessions";
 
 export const SUPABASE_TEAM_LAYOUTS_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_LAYOUTS_TABLE as string | undefined) || "team_forest_layouts";
+  readViteEnv("VITE_SUPABASE_TEAM_LAYOUTS_TABLE") || "team_forest_layouts";
 
 export const SUPABASE_TEAM_LAYOUT_NOTES_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_LAYOUT_NOTES_TABLE as string | undefined) || "team_layout_notes";
+  readViteEnv("VITE_SUPABASE_TEAM_LAYOUT_NOTES_TABLE") || "team_layout_notes";
 
 export const SUPABASE_TEAM_ROBOT_NAMES_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_ROBOT_NAMES_TABLE as string | undefined) || "team_robot_names";
+  readViteEnv("VITE_SUPABASE_TEAM_ROBOT_NAMES_TABLE") || "team_robot_names";

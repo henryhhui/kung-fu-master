@@ -31,30 +31,19 @@ Run `supabase/setup-complete.sql` once in the Supabase SQL editor.
 
 ## Deploy
 
-Vite embeds `VITE_*` at **build time**. Set these on every host:
+Vite embeds `VITE_*` at **build time**. On Cloudflare Pages / Vercel:
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Production + Preview)
+2. **Redeploy** so a new build picks them up
 
 ### Cloudflare Pages (primary)
 
-1. Cloudflare Dashboard → Workers & Pages → Create → Connect GitHub (`kung-fu-master`)
-2. Build command: `npm run build`
-3. Output directory: `dist`
-4. Add the two `VITE_*` variables → Deploy
-
-SPA routing uses `public/_redirects`. Optional local preview: `npx wrangler pages dev dist`.
+Build command: `npm run build` · Output: `dist`  
+SPA fallback: `public/_redirects`
 
 ### Vercel (optional)
 
-Uses `vercel.json`. Import the same repo, confirm framework Vite / output `dist`, add the same `VITE_*` variables, deploy.
-
-### GitHub Pages (optional)
-
-```bash
-BASE_PATH=/kung-fu-master/ npm run build
-```
-
+Uses `vercel.json`. Same `VITE_*` vars, then redeploy.
 ## License
 
 MIT

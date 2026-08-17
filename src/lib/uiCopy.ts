@@ -52,7 +52,7 @@ export const UI = {
   joinById: "Join by ID",
 
   cloudOffline: "Cloud offline",
-  cloudRequired: "Cloud required — set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY",
+  cloudRequired: "Cloud sync unavailable — redeploy after setting build env vars",
   cloudNotConfigured: "Cloud not configured.",
 
   enterName: "Enter your name.",
