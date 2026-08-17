@@ -437,16 +437,16 @@
   }
 
   .login-intent {
-    @apply grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/40;
+    @apply grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-white/45 border border-border/70 backdrop-blur-md;
   }
 
   .login-intent-btn {
-    @apply flex items-center justify-center gap-1.5 text-[10px] leading-tight tracking-[0.015em] font-sans font-semibold rounded-md transition-colors text-muted-foreground hover:text-foreground;
+    @apply flex items-center justify-center gap-1.5 text-[10px] leading-tight tracking-[0.015em] font-sans font-semibold rounded-md transition-colors text-muted-foreground hover:bg-white/70 hover:text-primary;
     min-height: clamp(1.85rem, 4dvh, 2.25rem);
   }
 
   .login-intent-btn-active {
-    @apply bg-primary text-primary-foreground shadow-sm;
+    @apply bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground;
   }
 
   .login-field {

@@ -17,7 +17,7 @@ import { isWeaponAssemblyEvent } from "@/features/match/events/matchEvents";
 import { formatTeamLabel } from "@/features/game-rules/teamRoster";
 import { getCourtRecorderNames } from "@/features/match/recorders";
 import { ForestLayoutIdLink } from "@/features/summary/components/ForestLayoutIdLink";
-import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
+import { formatMatchTime, formatSessionDate } from "@/lib/timeFormat";
 import { UI } from "@/lib/uiCopy";
 
 function timeCell(value: number | null) {

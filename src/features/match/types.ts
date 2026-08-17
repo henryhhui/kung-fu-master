@@ -26,8 +26,6 @@ export interface TimeEvent {
   points: number;
 }
 
-/** @deprecated Use LoggingMode. */
-export type SessionMode = LoggingMode;
 export type CourtSide = "red" | "blue";
 
 export interface MatchSession {

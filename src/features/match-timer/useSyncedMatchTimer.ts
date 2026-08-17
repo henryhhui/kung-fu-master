@@ -58,7 +58,7 @@ export function useSyncedMatchTimer({
     const running = isPrepRunning || isGoCountdownRunning || (!timerState?.isPrepPhase && sharedRunning);
     if (!running) return;
 
-    const interval = window.setInterval(() => setTick((value) => value + 1), 100);
+    const interval = window.setInterval(() => setTick((value) => value + 1), 250);
     return () => clearInterval(interval);
   }, [timerState, isPrepRunning, isGoCountdownRunning, sharedRunning]);
 

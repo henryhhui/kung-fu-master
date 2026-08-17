@@ -1,10 +1,10 @@
 /**
- * Landing / login — left brand, right form; start or join a match.
+ * Login gate — brand + form; start or join a match (embedded by DashboardPage).
  */
 
 import { useState } from "react";
 import { Eye, EyeOff, Hash, KeyRound, LogIn, Plus, User } from "lucide-react";
-import { CloudSyncBadge } from "@/components/CloudSyncBadge";
+import { CloudSyncBadge } from "@/components/layout/CloudSyncBadge";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
 import { LoggingModeToggle } from "@/components/layout/LoggingModeToggle";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
@@ -131,7 +131,7 @@ export function LoginPage({
             <div className="login-brand-copy">
               <h1 className="type-hero text-primary login-brand-title">Kung Fu Master</h1>
               <p className="type-hero-sub text-muted-foreground login-brand-sub">
-                @HKU Robocon 2026
+                @HKU Robocon Team 2026
               </p>
             </div>
           </section>
@@ -139,7 +139,7 @@ export function LoginPage({
           <section className="login-form-shell glass-panel rounded-2xl">
             <div className="glass-panel-header">
               <h2 className="type-caption font-semibold text-muted-foreground">
-                {skipAccessCode ? UI.startOrJoin : "Sign in"}
+                {skipAccessCode ? UI.startOrJoin : UI.signIn}
               </h2>
             </div>
 

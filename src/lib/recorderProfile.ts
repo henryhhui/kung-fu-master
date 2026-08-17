@@ -1,6 +1,7 @@
 /**
- * Recorder profile — device-local metadata (name + access verified).
+ * Device-local recorder profile (name + verified access).
  * Stored in localStorage so returning visits skip the access-code gate.
+ * Migrates once from legacy `trackmaster_recorder_profile`.
  */
 
 const RECORDER_STORAGE_KEY = "kfm_recorder_profile";

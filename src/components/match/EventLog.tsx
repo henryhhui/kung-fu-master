@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList } from "lucide-react";
 import { formatEventLogLabel } from "@/features/match/events/matchEvents";
 import type { TimeEvent } from "@/features/match/types";
-import { formatEventMatchTime, getEventZone } from "@/lib/formatEventTime";
-import { formatMatchTime, parseMatchTimeInput } from "@/lib/matchTimeFormat";
+import { formatEventMatchTime, getEventZone } from "@/lib/timeFormat";
+import { formatMatchTime, parseMatchTimeInput } from "@/lib/timeFormat";
 import { Badge } from "@/components/ui/badge";
 import { UI } from "@/lib/uiCopy";
 

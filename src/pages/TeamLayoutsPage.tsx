@@ -217,7 +217,7 @@ export default function TeamLayoutsPage() {
         title={UI.teamPlanner}
         icon={<Users className="h-5 w-5 text-primary shrink-0" />}
         backHref="/summary"
-        backLabel="Summary"
+        backLabel={UI.summaryNav}
         trailing={
           !isCloudEnabled ? (
             <Badge variant="outline" className="type-micro shrink-0">

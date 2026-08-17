@@ -17,9 +17,9 @@ import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSess
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import { formatPairedRecorderSummary, getCourtRecorderNames, getSessionRecorderNames } from "@/features/match/recorders";
 import { isTouchedSession } from "@/features/match/storage";
-import { formatMatchTime, formatSessionDate } from "@/lib/matchTimeFormat";
+import { formatMatchTime, formatSessionDate } from "@/lib/timeFormat";
 import { Badge } from "@/components/ui/badge";
-import { CloudSyncBadge } from "@/components/CloudSyncBadge";
+import { CloudSyncBadge } from "@/components/layout/CloudSyncBadge";
 import { PageShell } from "@/components/layout/PageShell";
 import {
   ANALYTICS_CARD_CLASS,
@@ -508,7 +508,7 @@ export default function SummaryPage() {
   }, [matchGroups, historySearch]);
 
   const globalStats = useMemo(() => {
-    if (touchedSessions.length === 0) return null;
+    if (section !== "overview" || touchedSessions.length === 0) return null;
     const metricsPerSession = touchedSessions.map(computeMatchSessionMetrics);
     const avg = (values: (number | null)[]) => {
       const valid = values.filter((v): v is number => v !== null);
@@ -541,14 +541,14 @@ export default function SummaryPage() {
       kungFuMasterWins: kfmWins,
       averageScore: touchedSessions.reduce((s, x) => s + x.totalPoints, 0) / touchedSessions.length,
     };
-  }, [touchedSessions]);
+  }, [section, touchedSessions]);
 
   return (
     <PageShell>
       <PageHeader
         title={UI.summary}
         icon={<BarChart2 className="h-5 w-5 text-primary shrink-0" />}
-        backLabel="Dashboard"
+        backLabel={UI.goToDashboard}
         onBack={() => setLocation("/")}
         trailing={
           <>

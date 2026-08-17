@@ -1,65 +1,59 @@
 # Kung Fu Master
 
-Web app for **ABU Robocon 2026** live match recording, timing, and post-match analytics — built for **Kung Fu Quest** rules.
+Match recording and analytics for **ABU Robocon 2026** — Kung Fu Quest.
 
-## Features
+Live dashboard (Zones 1–3), paired red/blue courts, match modes, and post-match summary. Synced with Supabase.
 
-- **Live dashboard** — Zone 1 (Martial Club), Zone 2 (Meihua Forest), Zone 3 (Tic-Tac-Toe Arena)
-- **Paired courts** — Red and blue recorders sync arena grid and match timer on the same `matchId`
-- **Per-court gear** — Staff/spearhead racks per recorder; shared physical spearhead rack shows opponent picks grayed out
-- **Zone 2 collect/return** — Click collected blocks to return KFS when inventory rules allow
-- **Zone 3 opponent poke** — Cross-court KFS removal with paired event logging
-- **Match timer** — 1-min opponent KFS setup, optional 5s GO countdown, 3-minute clock, solo vs paired host rules
-- **Join lock** — Opposite court cannot join after match start; court view toggle still works for spectating
-- **Rulebook scoring** — Weapon +10, KFS ramp entry +10, TTT 30/40/80; forest collection timing-only
-- **Summary** — Fleet KPIs, timing table (milestone averages + gear counts), leaderboards, match history with zone snapshots
-- **Forest planner** — Cloud layouts, robot names, notes
-- **Z2 catalog** — Browse all 57,960 rulebook-valid forest layouts by id
-
-## Routes
-
-| Path | Page |
-|------|------|
-| `/` | Live dashboard (+ recorder login gate on first visit) |
-| `/summary` | Match summary and history |
-| `/forest-layouts` | Zone 2 — Meihua Forest catalog |
-| `/team-layouts` | Forest planner |
-
-## Tech stack
-
-React · TypeScript · Vite · Tailwind CSS · Wouter · Supabase (Postgres + Realtime)
-
-## Quick start
+## Setup
 
 ```bash
 npm install
-cp .env.example .env.local   # set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
+cp .env.example .env.local
 npm run dev
 ```
 
-Open the URL shown in the terminal (default `http://localhost:5173`).
+`.env.local`:
 
-Run `supabase/setup-complete.sql` once in your Supabase SQL editor.
-
-Without Supabase env vars the app loads but cannot save or sync matches.
-
-## Production
-
-```bash
-npm run typecheck
-npm run build
+```
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
 ```
 
-Deploy `dist/` to any static host with the same `VITE_SUPABASE_*` variables (Vite bakes them at build time). A `vercel.json` is included for Vercel.
+Run `supabase/setup-complete.sql` once in the Supabase SQL editor.
 
-## Documentation
+## Scripts
 
-| Doc | Contents |
-|-----|----------|
-| [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) | Folders and naming |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Data model, sync, and session rules |
-| [`docs/RULEBOOK.md`](docs/RULEBOOK.md) | ABU 2026 rule ↔ implementation map |
-| [`docs/UI_GUIDELINES.md`](docs/UI_GUIDELINES.md) | Shared UI patterns across pages |
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Development server |
+| `npm run build` | Typecheck + production build |
+| `npm run preview` | Preview production build |
+
+## Deploy
+
+Vite embeds `VITE_*` at **build time**. Set these on every host:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+### Cloudflare Pages (primary)
+
+1. Cloudflare Dashboard → Workers & Pages → Create → Connect GitHub (`kung-fu-master`)
+2. Build command: `npm run build`
+3. Output directory: `dist`
+4. Add the two `VITE_*` variables → Deploy
+
+SPA routing uses `public/_redirects`. Optional local preview: `npx wrangler pages dev dist`.
+
+### Vercel (optional)
+
+Uses `vercel.json`. Import the same repo, confirm framework Vite / output `dist`, add the same `VITE_*` variables, deploy.
+
+### GitHub Pages (optional)
+
+```bash
+BASE_PATH=/kung-fu-master/ npm run build
+```
 
 ## License
 

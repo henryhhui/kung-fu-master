@@ -105,7 +105,7 @@ export default function ForestLayoutsPage() {
         title={UI.zone2Catalog}
         icon={<Grid3x3 className="h-5 w-5 text-emerald-600 shrink-0" />}
         backHref="/summary"
-        backLabel="Summary"
+        backLabel={UI.summaryNav}
       />
 
       <main className={ANALYTICS_PAGE_MAIN_CLASS}>

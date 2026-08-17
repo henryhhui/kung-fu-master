@@ -10,7 +10,7 @@ import {
   type TimingDisplayMode,
 } from "@/features/match-analytics/keyTimings";
 import type { MatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
-import { formatMatchTime } from "@/lib/matchTimeFormat";
+import { formatMatchTime } from "@/lib/timeFormat";
 import { UI } from "@/lib/uiCopy";
 
 interface KeyTimingStripProps {

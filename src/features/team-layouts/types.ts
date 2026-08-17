@@ -3,6 +3,10 @@
  */
 
 import type { CourtSide, ForestBlock } from "@/features/match/types";
+import {
+  SUPABASE_TEAM_LAYOUTS_TABLE,
+  SUPABASE_TEAM_LAYOUT_NOTES_TABLE,
+} from "@/lib/supabaseConfig";
 
 export interface TeamForestLayout {
   id: string;
@@ -16,10 +20,5 @@ export interface TeamForestLayout {
   updatedAt: string;
 }
 
-export const TEAM_LAYOUTS_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_LAYOUTS_TABLE as string | undefined) ||
-  "team_forest_layouts";
-
-export const TEAM_LAYOUT_NOTES_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_LAYOUT_NOTES_TABLE as string | undefined) ||
-  "team_layout_notes";
+export const TEAM_LAYOUTS_TABLE = SUPABASE_TEAM_LAYOUTS_TABLE;
+export const TEAM_LAYOUT_NOTES_TABLE = SUPABASE_TEAM_LAYOUT_NOTES_TABLE;

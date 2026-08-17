@@ -24,10 +24,8 @@ export function isLoggingMode(value: unknown): value is LoggingMode {
   return typeof value === "string" && (LOGGING_MODES as readonly string[]).includes(value);
 }
 
-/** Map legacy SessionMode values and unknowns onto LoggingMode. */
+/** Coerce unknown / legacy values onto LoggingMode. */
 export function normalizeLoggingMode(raw: unknown): LoggingMode {
   if (isLoggingMode(raw)) return raw;
-  if (raw === "practice") return "practice";
-  // Legacy "match" / "scout" and anything else → international contest default
   return DEFAULT_LOGGING_MODE;
 }

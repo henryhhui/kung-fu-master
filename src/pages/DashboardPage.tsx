@@ -13,7 +13,7 @@ import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
 import { MatchTimerPanel } from "@/features/dashboard/components/MatchTimerPanel";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { LoginPage } from "@/pages/landing/LoginPage";
+import { LoginPage } from "@/pages/LoginPage";
 import {
   describeArenaKfsEntry,
   describeArenaPlace,

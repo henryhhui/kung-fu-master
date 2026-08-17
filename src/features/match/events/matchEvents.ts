@@ -1,7 +1,7 @@
 /**
  * Structured match event tokens and human-readable log labels.
  *
- * Aligned with ABU Robocon 2026 Kung Fu Quest rulebook (see docs/RULEBOOK.md):
+ * Aligned with ABU Robocon 2026 Kung Fu Quest rulebook:
  *   §6.1 weapon assembly (+10)   → Z1_WEAPON_ASSEMBLE_*
  *   §6.2 KFS arena entry (+10)    → Z3_KFS_ARENA_ENTRY (forest collect is timing-only, 0 pts)
  *   §6.3 TTT placement            → Z3_{RED|BLUE}_{cell} at 30/40/80 by row

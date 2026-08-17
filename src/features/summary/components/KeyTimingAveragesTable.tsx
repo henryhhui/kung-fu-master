@@ -10,7 +10,7 @@ import {
   type TimingDisplayMode,
 } from "@/features/match-analytics/keyTimings";
 import type { MatchSession } from "@/features/match/types";
-import { formatMatchTime } from "@/lib/matchTimeFormat";
+import { formatMatchTime } from "@/lib/timeFormat";
 
 function timeCell(value: number | null) {
   return value === null ? "—" : formatMatchTime(value);

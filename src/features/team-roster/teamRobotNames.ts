@@ -1,7 +1,8 @@
 /**
  * Per-team R1/R2 robot name overrides — DB row types and mappers.
- * Column names are the snake_case of TeamRobotNames (see supabase/setup-complete.sql).
  */
+
+import { SUPABASE_TEAM_ROBOT_NAMES_TABLE } from "@/lib/supabaseConfig";
 
 export interface TeamRobotNames {
   teamValue: string;
@@ -18,10 +19,7 @@ export interface TeamRobotNamesRow {
   updated_at: string;
 }
 
-export const TEAM_ROBOT_NAMES_TABLE =
-  (import.meta.env.VITE_SUPABASE_TEAM_ROBOT_NAMES_TABLE as string | undefined) ||
-  "team_robot_names";
-
+export const TEAM_ROBOT_NAMES_TABLE = SUPABASE_TEAM_ROBOT_NAMES_TABLE;
 export type RobotNameOverrideMap = Record<string, { robot1: string; robot2: string }>;
 
 export function mapTeamRobotNamesRow(row: Record<string, unknown>): TeamRobotNames {

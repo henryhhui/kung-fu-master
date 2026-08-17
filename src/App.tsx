@@ -1,12 +1,7 @@
 /**
- * Application shell — client-side routing for the Kung Fu Master SPA.
+ * Application shell — client-side routing for Kung Fu Master.
  *
- * Routes:
- *   /         → live match dashboard
- *   /summary          → saved session database
- *   /forest-layouts   → Zone 2 KFS placement catalog
- *   /team-layouts     → per-team competition layout planner
- *   *         → redirect to dashboard (unknown URLs)
+ * Routes: `/` dashboard · `/summary` · `/forest-layouts` · `/team-layouts`
  */
 
 import { lazy, Suspense } from "react";
@@ -22,7 +17,7 @@ const TeamLayoutsPage = lazy(() => import("@/pages/TeamLayoutsPage"));
 
 function AppRoutes() {
   return (
-    <Suspense fallback={<LoadingState message="Loading…" showLogo basePath={import.meta.env.BASE_URL} />}>
+    <Suspense fallback={<LoadingState showLogo basePath={import.meta.env.BASE_URL} />}>
       <Switch>
         <Route path="/" component={DashboardPage} />
         <Route path="/summary" component={SummaryPage} />

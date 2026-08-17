@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { UI } from "@/lib/uiCopy";
 
 interface PageHeaderProps {
   title: string;
@@ -22,7 +23,7 @@ export function PageHeader({
   title,
   icon,
   backHref,
-  backLabel = "Back",
+  backLabel = UI.back,
   onBack,
   trailing,
   toolbar,

@@ -3,6 +3,7 @@
  */
 
 import { cn } from "@/lib/utils";
+import { UI } from "@/lib/uiCopy";
 
 interface LoadingStateProps {
   message?: string;
@@ -16,7 +17,7 @@ interface LoadingStateProps {
 }
 
 export function LoadingState({
-  message = "Loading…",
+  message = UI.loading,
   hint,
   showLogo = false,
   basePath = "/",

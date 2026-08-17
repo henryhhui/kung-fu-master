@@ -13,7 +13,7 @@ import {
   type ForestLayoutStats,
 } from "@/features/match-analytics/matchSessionMetrics";
 import type { MatchSession } from "@/features/match/types";
-import { formatMatchTime } from "@/lib/matchTimeFormat";
+import { formatMatchTime } from "@/lib/timeFormat";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { UI } from "@/lib/uiCopy";

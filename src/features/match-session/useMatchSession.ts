@@ -79,13 +79,16 @@ function useMatchSessionState() {
   const [activeSession, setActiveSession] = useState<MatchSession | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(isSupabaseEnabled() ? "connecting" : "offline");
   const [syncHint, setSyncHint] = useState<string | null>(
-    isSupabaseEnabled() ? null : "Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local",
+    isSupabaseEnabled() ? null : UI.cloudRequired,
   );
 
   const activeSessionRef = useRef<MatchSession | null>(null);
   const sessionsRef = useRef<MatchSession[]>([]);
   const syncStatusRef = useRef<SyncStatus>(syncStatus);
   const hydrateInFlightRef = useRef(false);
+  /** Debounce rapid zone clicks into fewer Supabase upserts. */
+  const pendingPersistRef = useRef<Map<string, { session: MatchSession; syncShared: boolean }>>(new Map());
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sessionBootstrapComplete, setSessionBootstrapComplete] = useState(false);
   const [controlledSessionId, setControlledSessionId] = useState<string | null>(() =>
     getPersistedControlledSessionId(),
@@ -176,6 +179,41 @@ function useMatchSessionState() {
       console.warn("Shared-field sync to sibling failed:", error.message);
     }
   }, []);
+
+  const flushPendingPersists = useCallback(() => {
+    if (persistTimerRef.current != null) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    const pending = Array.from(pendingPersistRef.current.values());
+    pendingPersistRef.current.clear();
+    for (const { session, syncShared } of pending) {
+      void persistSessionRemote(session);
+      if (syncShared) void syncSharedFieldsToSibling(session);
+    }
+  }, [persistSessionRemote, syncSharedFieldsToSibling]);
+
+  const schedulePersist = useCallback(
+    (session: MatchSession, syncShared: boolean) => {
+      const previous = pendingPersistRef.current.get(session.id);
+      pendingPersistRef.current.set(session.id, {
+        session,
+        syncShared: Boolean(previous?.syncShared) || syncShared,
+      });
+      if (persistTimerRef.current != null) clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = setTimeout(() => {
+        persistTimerRef.current = null;
+        flushPendingPersists();
+      }, 200);
+    },
+    [flushPendingPersists],
+  );
+
+  useEffect(() => {
+    return () => {
+      flushPendingPersists();
+    };
+  }, [flushPendingPersists]);
 
   const fetchAllSessionsRemote = useCallback(async () => {
     if (!isSupabaseEnabled()) return;
@@ -309,13 +347,10 @@ function useMatchSessionState() {
       }
 
       if (isSupabaseEnabled()) {
-        void persistSessionRemote(updated);
-        if (options?.syncShared !== false) {
-          void syncSharedFieldsToSibling(updated);
-        }
+        schedulePersist(updated, options?.syncShared !== false);
       }
     },
-    [persistSessionRemote, syncSharedFieldsToSibling],
+    [schedulePersist],
   );
 
   /** Host: create a new match on the chosen court (generates match id if omitted). */
@@ -323,7 +358,7 @@ function useMatchSessionState() {
     async (court: CourtSide, recorder?: string, matchId?: string, mode?: LoggingMode) => {
       if (!isSupabaseEnabled()) {
         setSyncStatus("offline");
-        setSyncHint("Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local");
+        setSyncHint(UI.cloudRequired);
         return { ok: false as const, reason: "Cloud database not configured." };
       }
 

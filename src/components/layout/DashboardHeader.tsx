@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BarChart2, Check, Copy, LogIn, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CloudSyncBadge } from "@/components/CloudSyncBadge";
+import { CloudSyncBadge } from "@/components/layout/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
 import type { CourtSide, MatchSession } from "@/features/match/types";
 import { COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT } from "@/features/game-rules/gameConstants";

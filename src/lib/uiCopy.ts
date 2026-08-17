@@ -36,6 +36,7 @@ export const UI = {
   liveMatch: "Live match",
   summary: "Match Summary",
   summaryNav: "Summary",
+  back: "Back",
   newMatch: "New match",
   teamPlanner: "Team planner",
   zone2Catalog: "Zone 2 catalog",
@@ -45,12 +46,13 @@ export const UI = {
   browseCatalog: "Browse catalog",
 
   startOrJoin: "Start or join",
+  signIn: "Sign in",
   recorderName: "Recorder name",
   yourName: "Your name",
   joinById: "Join by ID",
 
   cloudOffline: "Cloud offline",
-  cloudRequired: "Cloud required — check .env.local",
+  cloudRequired: "Cloud required — set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY",
   cloudNotConfigured: "Cloud not configured.",
 
   enterName: "Enter your name.",

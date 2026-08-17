@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
-/** Vite config for Kung Fu Master — static SPA (Vercel / GitHub Pages). */
+/** Vite config — static SPA (Cloudflare Pages primary, Vercel optional). */
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   plugins: [react(), tailwindcss()],
