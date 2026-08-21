@@ -34,6 +34,11 @@ export function getArenaCellRenderOrder(_court: CourtSide = DEFAULT_COURT): numb
   return [0, 1, 2, 3, 4, 5, 6, 7, 8];
 }
 
+/** Zone 3 side labels — fixed for every court: left OUT, right IN. */
+export function getArenaSideLabels(_court?: CourtSide): { left: "OUT"; right: "IN" } {
+  return { left: "OUT", right: "IN" };
+}
+
 /** Staff rack slot order left→right — OUT is S1, IN is S4. */
 export function getStaffRackRenderOrder(court: CourtSide): number[] {
   return court === "blue" ? [0, 1, 2, 3] : [3, 2, 1, 0];

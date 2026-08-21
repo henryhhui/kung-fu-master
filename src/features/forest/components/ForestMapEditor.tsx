@@ -32,7 +32,7 @@ export function ForestMapEditor({
   const r2Count = blocks.filter((b) => b.kfsType === "r2").length;
   const fakeCount = blocks.filter((b) => b.kfsType === "fake").length;
   const cellClass = size === "lg" ? "h-12 w-12 sm:h-14 sm:w-14" : "h-10 w-10 sm:h-11 sm:w-11";
-  const labelSize = size === "lg" ? "lg" : "md";
+  const labelSize = size === "lg" ? "dashboard" : "md";
 
   return (
     <div className="inline-flex flex-col gap-1">

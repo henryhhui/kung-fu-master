@@ -38,15 +38,42 @@ function shortTeamName(value?: string) {
   return formatTeamShortLabel(value);
 }
 
+/** Score-card color bands — add a third court here when needed. */
+const COURT_SCORE_ZONES: Record<
+  CourtSide,
+  {
+    border: string;
+    header: string;
+    body: string;
+    footer: string;
+    score: string;
+    hostBadge: string;
+  }
+> = {
+  blue: {
+    border: "border-blue-500/45",
+    header: "bg-blue-500/30 text-blue-800",
+    body: "bg-blue-500/[0.08]",
+    footer: "bg-blue-500/15 text-blue-900/70",
+    score: "text-blue-600",
+    hostBadge: "bg-white/80 border-blue-400/40 text-blue-700 shadow-sm shadow-blue-500/10",
+  },
+  red: {
+    border: "border-red-500/45",
+    header: "bg-red-500/30 text-red-800",
+    body: "bg-red-500/[0.08]",
+    footer: "bg-red-500/15 text-red-900/70",
+    score: "text-red-600",
+    hostBadge: "bg-white/80 border-red-400/40 text-red-700 shadow-sm shadow-red-500/10",
+  },
+};
+
 function HostBadge({ side }: { side: CourtSide }) {
-  const isRed = side === "red";
   return (
     <span
       className={cn(
         "inline-flex items-center gap-0.5 px-1 py-px rounded-full border shrink-0 leading-none",
-        isRed
-          ? "bg-white/75 border-red-400/35 text-red-700 shadow-sm shadow-red-500/10"
-          : "bg-white/75 border-blue-400/35 text-blue-700 shadow-sm shadow-blue-500/10",
+        COURT_SCORE_ZONES[side].hostBadge,
       )}
       title={UI.timerHostTitle}
     >
@@ -75,7 +102,7 @@ function ScoreCard({
   kfmWinner?: CourtSide | null;
   onClick?: () => void;
 }) {
-  const isRed = side === "red";
+  const zones = COURT_SCORE_ZONES[side];
   const hasTeam = sessionHasTeam({ team: teamValue, university: teamValue });
   const isKfmResult = kfmWinner === side;
 
@@ -85,25 +112,25 @@ function ScoreCard({
       onClick={onClick}
       title={isViewing ? `Viewing ${side}` : `Switch to ${side}`}
       className={cn(
-        "relative rounded-lg border-2 overflow-hidden text-left",
-        isRed
-          ? "border-red-500/40 bg-gradient-to-br from-red-500/10 to-red-500/5"
-          : "border-blue-500/40 bg-gradient-to-br from-blue-500/10 to-blue-500/5",
-        isViewing && "ring-2 ring-primary/55 ring-offset-1 ring-offset-card",
+        "relative flex flex-col w-full h-full rounded-lg border-2 overflow-hidden text-left isolate",
+        zones.border,
+        zones.body,
+        isViewing && "ring-2 ring-inset ring-primary/60",
         onClick ? "cursor-pointer" : "cursor-default",
       )}
     >
+      {/* Zone 1 — court header (edge-to-edge) */}
       <div
         className={cn(
-          "px-2 py-1 min-h-[22px] flex items-center justify-between gap-1",
-          isRed ? "bg-red-500/20 text-red-600" : "bg-blue-500/20 text-blue-600",
+          "w-full px-2 py-1 min-h-[22px] flex items-center justify-between gap-1 shrink-0",
+          zones.header,
         )}
       >
         <span className="type-micro font-bold uppercase tracking-widest shrink-0">{side}</span>
         <div className="flex items-center gap-1 shrink-0">
           {isViewing && !isControlled && (
             <span
-              className="inline-flex items-center gap-0.5 type-micro font-semibold uppercase text-primary/80"
+              className="inline-flex items-center gap-0.5 type-micro font-semibold uppercase text-primary"
               title={UI.viewingCourt}
             >
               <Eye className="h-2 w-2" aria-hidden />
@@ -115,26 +142,36 @@ function ScoreCard({
           {isHost && hasTeam ? <HostBadge side={side} /> : null}
         </div>
       </div>
-      <div className="px-2 py-1.5 text-center">
-        {isKfmResult && (
-          <div className="type-micro font-bold uppercase tracking-wide text-primary mb-0.5">KFM</div>
+
+      {/* Zone 2 — score (grows so bg fills when sibling card shows KFM) */}
+      <div
+        className={cn(
+          "w-full flex-1 px-2 py-1.5 text-center flex flex-col items-center justify-center",
+          zones.body,
         )}
+      >
         <div
           className={cn(
-            "type-score leading-none",
-            isRed ? "text-red-600" : "text-blue-600",
+            "type-micro font-bold uppercase tracking-wide mb-0.5",
+            isKfmResult ? "text-primary" : "invisible",
           )}
+          aria-hidden={!isKfmResult}
         >
-          {score}
+          KFM
         </div>
-        <div
-          className={cn(
-            "type-micro truncate mt-1 font-medium",
-            hasTeam ? "text-muted-foreground" : "text-muted-foreground/50 italic",
-          )}
-        >
+        <div className={cn("type-score leading-none", zones.score)}>{score}</div>
+      </div>
+
+      {/* Zone 3 — team */}
+      <div
+        className={cn(
+          "w-full px-2 py-1 text-center type-micro truncate font-medium shrink-0",
+          zones.body,
+        )}
+      >
+        <span className={cn(!hasTeam && "italic text-muted-foreground/60")}>
           {shortTeamName(teamValue)}
-        </div>
+        </span>
       </div>
     </button>
   );

@@ -4,6 +4,7 @@
 
 import type { CourtSide, ForestBlock } from "@/features/match/types";
 import { ForestBlockLabels } from "@/features/forest/components/ForestBlockLabels";
+import type { ForestBlockLabelSize } from "@/features/forest/components/ForestBlockLabels";
 import {
   getForestBlockColor,
   getForestBlockRenderOrder,
@@ -15,6 +16,7 @@ interface ForestMapGridProps {
   court?: CourtSide;
   compact?: boolean;
   size?: "sm" | "md" | "lg" | "xl";
+  labelSize?: ForestBlockLabelSize;
   showSideLabels?: boolean;
 }
 
@@ -30,6 +32,7 @@ export function ForestMapGrid({
   court = "red",
   compact = false,
   size,
+  labelSize,
   showSideLabels,
 }: ForestMapGridProps) {
   const resolvedSize = size ?? (compact ? "sm" : "md");
@@ -63,7 +66,7 @@ export function ForestMapGrid({
                 blockNumber={blockNumber}
                 kfsType={block.kfsType}
                 court={court}
-                size={resolvedSize}
+                size={labelSize ?? resolvedSize}
                 collected={block.collected}
               />
             </div>

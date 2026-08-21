@@ -11,7 +11,7 @@ import {
   LOGGING_MODE_LABELS,
   normalizeLoggingMode,
 } from "@/features/match/loggingMode";
-import { sessionHasTeam, teamsForDropdown, getSessionTeamName, PRIORITY_TEAM_VALUES, formatTeamPickerLabel, formatTeamPickerLabelFromValue } from "@/features/game-rules/teamRoster";
+import { sessionHasTeam, teamsForDropdown, getSessionTeamName, formatTeamPickerLabel } from "@/features/game-rules/teamRoster";
 import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import { computeMatchSessionMetrics } from "@/features/match-analytics/matchSessionMetrics";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
@@ -88,7 +88,7 @@ interface SessionRowProps {
   onLoad: () => void;
   onDelete: () => void;
   onTeamChange: (teamValue: string) => void;
-  onEventTimeChange: (eventId: string, matchTime: number) => void;
+  onEventTimeChange: (eventId: string, matchTime: number) => boolean | void;
   onNotesChange: (notes: string) => void;
 }
 
@@ -109,8 +109,6 @@ function SessionRow({
   const sessionMetrics = useMemo(() => computeMatchSessionMetrics(session), [session]);
   const recorderNames = getCourtRecorderNames(session, sibling);
   const courtColor = session.court === "red" ? "text-red-600" : "text-blue-600";
-  const teamLocked =
-    Boolean(session.matchFinished) || !(session.matchTimer?.isPrepPhase ?? true);
 
   useEffect(() => {
     setNotesDraft(session.notes);
@@ -131,12 +129,8 @@ function SessionRow({
             <Select
               value={session.team ?? session.university ?? ""}
               onValueChange={onTeamChange}
-              disabled={teamLocked}
             >
-              <SelectTrigger
-                className={`h-8 type-body font-semibold glass-input max-w-full${teamLocked ? " opacity-70" : ""}`}
-                title={teamLocked ? UI.lockedAfterStart : undefined}
-              >
+              <SelectTrigger className="h-8 type-body font-semibold glass-input max-w-full">
                 <SelectValue placeholder={UI.selectTeam} />
               </SelectTrigger>
               <SelectContent>
@@ -206,6 +200,8 @@ function SessionRow({
             blocks={session.forestBlocks}
             court={session.court}
             showSideLabels={false}
+            size="lg"
+            labelSize="dashboard"
           />
         </div>
 
@@ -214,7 +210,7 @@ function SessionRow({
             <Target className="h-3.5 w-3.5" />
             Zone 3 arena
           </div>
-          <ArenaHistoryGrid grid={session.tttGrid} court={session.court} />
+          <ArenaHistoryGrid grid={session.tttGrid} court={session.court} showSideLabels />
         </div>
 
       </div>
@@ -224,13 +220,13 @@ function SessionRow({
           <Zap className="h-3.5 w-3.5" />
           Event log
         </div>
-        <div className="rounded-lg border border-border/60 overflow-hidden max-h-44">
+        <div className="rounded-lg border border-border/60 overflow-hidden max-h-56">
           <EventLog
             events={session.events}
             compact
             autoScroll={false}
             editable
-            className="max-h-44"
+            className="max-h-56"
             onEventTimeChange={onEventTimeChange}
           />
         </div>
@@ -334,7 +330,7 @@ function MatchGroupCard({
   onLoad: (session: MatchSession) => void;
   onDelete: (id: string) => void;
   onTeamChange: (sessionId: string, teamValue: string) => void;
-  onEventTimeChange: (sessionId: string, eventId: string, matchTime: number) => void;
+  onEventTimeChange: (sessionId: string, eventId: string, matchTime: number) => boolean | void;
   onNotesChange: (sessionId: string, notes: string) => void;
   defaultExpanded?: boolean;
 }) {
@@ -442,6 +438,8 @@ export default function SummaryPage() {
   const [modeFilter, setModeFilter] = useState<"all" | LoggingMode>("all");
   const [historySearch, setHistorySearch] = useState("");
   const [historyFocusMatchId, setHistoryFocusMatchId] = useState<string | null>(null);
+  const { revision: rosterRevision } = useTeamRobotNames();
+  const teamFilterOptions = useMemo(() => teamsForDropdown(), [rosterRevision]);
 
   const openMatchHistory = useCallback((matchId: string) => {
     setSection("history");
@@ -468,20 +466,6 @@ export default function SummaryPage() {
     }, 80);
     return () => window.clearTimeout(timer);
   }, [section, historyFocusMatchId]);
-
-  const teamOptions = useMemo(() => {
-    const values = new Set<string>();
-    for (const session of sessions) {
-      const team = getSessionTeamName(session);
-      if (team) values.add(team);
-    }
-    const priority = new Set<string>(PRIORITY_TEAM_VALUES);
-    const ordered = PRIORITY_TEAM_VALUES.filter((team) => values.has(team));
-    const rest = Array.from(values)
-      .filter((team) => !priority.has(team))
-      .sort((a, b) => a.localeCompare(b));
-    return [...ordered, ...rest];
-  }, [sessions]);
 
   const touchedSessions = useMemo(() => {
     return sessions.filter((session) => {
@@ -620,23 +604,21 @@ export default function SummaryPage() {
               </SelectContent>
             </Select>
 
-            {teamOptions.length > 0 && (
-              <Select value={teamFilter} onValueChange={setTeamFilter}>
-                <SelectTrigger className="h-7 type-caption w-full sm:w-48 glass-input">
-                  <SelectValue placeholder={UI.teamFilter} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all" className="type-body">
-                    {UI.allTeams}
+            <Select value={teamFilter} onValueChange={setTeamFilter}>
+              <SelectTrigger className="h-7 type-caption w-full sm:w-48 glass-input">
+                <SelectValue placeholder={UI.teamFilter} />
+              </SelectTrigger>
+              <SelectContent className="max-h-[min(20rem,var(--radix-select-content-available-height))]">
+                <SelectItem value="all" className="type-body">
+                  {UI.allTeams}
+                </SelectItem>
+                {teamFilterOptions.map((team) => (
+                  <SelectItem key={team.value} value={team.value} className="type-body">
+                    {formatTeamPickerLabel(team)}
                   </SelectItem>
-                  {teamOptions.map((team) => (
-                    <SelectItem key={team} value={team} className="type-body">
-                      {formatTeamPickerLabelFromValue(team)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

@@ -60,6 +60,17 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
 
   const avgGear = useMemo(() => {
     if (rows.length === 0) return null;
+    const spearheadFrequency = new Map<string, number>();
+    for (const row of rows) {
+      for (const id of row.gear.spearheadIds) {
+        spearheadFrequency.set(id, (spearheadFrequency.get(id) ?? 0) + 1);
+      }
+    }
+    const maxTaken = Math.max(0, ...spearheadFrequency.values());
+    const mostTakenSpearheadIds = Array.from(spearheadFrequency.entries())
+      .filter(([, count]) => count === maxTaken)
+      .map(([id]) => id)
+      .sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
     const r1 = rows.reduce((sum, row) => sum + row.gear.r1Count, 0) / rows.length;
     const r2 = rows.reduce((sum, row) => sum + row.gear.r2Count, 0) / rows.length;
     const all = rows.reduce((sum, row) => sum + row.gear.allKfsCount, 0) / rows.length;
@@ -69,7 +80,7 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
           sum + (row.session.events?.filter((event) => isWeaponAssemblyEvent(event.type)).length ?? 0),
         0,
       ) / rows.length;
-    return { r1, r2, all, weapons };
+    return { r1, r2, all, weapons, mostTakenSpearheadIds };
   }, [rows]);
 
   if (sessions.length === 0) return null;
@@ -196,11 +207,11 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
                 </td>
                 <td className="px-2 py-2 font-mono tabular-nums text-center">{gear.allKfsCount}</td>
                 <td className="px-2 py-2 font-mono tabular-nums text-center">{gear.weapons}</td>
-                <td className="px-2 py-2 font-extrabold text-primary tabular-nums text-right type-ui">
-                  {session.totalPoints}
+                <td className="px-2 py-2 font-extrabold text-primary tabular-nums text-right type-ui whitespace-nowrap">
                   {metrics.kungFuMasterWinner === session.court ? (
-                    <span className="type-micro font-bold text-primary/80 ml-1">KFM</span>
+                    <span className="type-micro font-bold text-primary/80 mr-1">KFM</span>
                   ) : null}
+                  {session.totalPoints}
                 </td>
               </tr>
             ))}
@@ -220,7 +231,14 @@ export function MatchAnalyticsTable({ sessions, onOpenMatchHistory }: MatchAnaly
                 </td>
               ))}
               <td className="px-2 py-2 text-muted-foreground text-center">—</td>
-              <td className="px-2 py-2 text-muted-foreground text-center">—</td>
+              <td
+                className="px-2 py-2 font-mono tabular-nums text-primary text-center"
+                title="Spearhead indices taken most often across all sessions"
+              >
+                {avgGear?.mostTakenSpearheadIds.length
+                  ? avgGear.mostTakenSpearheadIds.join(", ")
+                  : "—"}
+              </td>
               <td className="px-2 py-2 font-mono tabular-nums text-primary text-center">
                 {avgGear ? avgGear.r1.toFixed(1) : "—"}
               </td>

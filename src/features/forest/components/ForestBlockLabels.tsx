@@ -8,7 +8,7 @@ import {
   getKfsIndicatorStyle,
 } from "@/features/game-rules/meihuaForest";
 
-export type ForestBlockLabelSize = "sm" | "md" | "lg" | "xl" | "dashboard";
+export type ForestBlockLabelSize = "sm" | "md" | "lg" | "xl" | "dashboard" | "emphasis";
 
 const LABEL_SIZE = {
   sm: {
@@ -39,6 +39,12 @@ const LABEL_SIZE = {
     scroll: "type-ui font-bold",
     index: "type-micro font-semibold",
     indexCorner: "bottom-0.5 right-1",
+    bar: "h-0.5",
+  },
+  emphasis: {
+    scroll: "type-ui",
+    index: "type-micro",
+    indexCorner: "bottom-0.5 right-0.5",
     bar: "h-0.5",
   },
 } as const;

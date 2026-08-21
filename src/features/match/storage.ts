@@ -127,8 +127,29 @@ export function mergeSharedFields(session: MatchSession, shared: Partial<SharedM
 
 function mergeEvents(local: TimeEvent[], remote: TimeEvent[]): TimeEvent[] {
   const byId = new Map<string, TimeEvent>();
-  for (const event of remote) byId.set(event.id, event);
-  for (const event of local) byId.set(event.id, event);
+  const upsert = (event: TimeEvent) => {
+    const previous = byId.get(event.id);
+    if (!previous) {
+      byId.set(event.id, event);
+      return;
+    }
+    const description =
+      (event.description?.trim() ? event.description : previous.description) ||
+      previous.description ||
+      event.description ||
+      "";
+    byId.set(event.id, {
+      ...previous,
+      ...event,
+      description,
+      loggedAt:
+        Math.max(previous.loggedAt ?? 0, event.loggedAt ?? 0) ||
+        event.loggedAt ||
+        previous.loggedAt,
+    });
+  };
+  for (const event of remote) upsert(event);
+  for (const event of local) upsert(event);
   return [...byId.values()].sort((a, b) => {
     const aLogged = a.loggedAt ?? 0;
     const bLogged = b.loggedAt ?? 0;
@@ -136,6 +157,11 @@ function mergeEvents(local: TimeEvent[], remote: TimeEvent[]): TimeEvent[] {
     if (a.matchTime !== b.matchTime) return a.matchTime - b.matchTime;
     return a.id.localeCompare(b.id);
   });
+}
+
+/** Union two event logs by id (same-court multi-recorder safe). */
+export function mergeSessionEvents(local: TimeEvent[], remote: TimeEvent[]): TimeEvent[] {
+  return mergeEvents(local, remote);
 }
 
 export function sumEventPoints(events: TimeEvent[]): number {
@@ -158,30 +184,185 @@ function mergeArenaGrid(
   }) as ArenaTeam[];
 }
 
+/** Cell-wise arena merge for cross-court display / sibling sync (fills empties from either side). */
+export function mergeArenaGrids(
+  local: ArenaTeam[] | undefined,
+  remote: ArenaTeam[] | undefined,
+  preferLocalOnConflict = false,
+): ArenaTeam[] {
+  const localGrid = normalizeArenaGrid(local);
+  const remoteGrid = normalizeArenaGrid(remote);
+  return mergeArenaGrid(localGrid, remoteGrid, preferLocalOnConflict);
+}
+
+function mergeBooleanRack(
+  local: boolean[] | undefined,
+  remote: boolean[] | undefined,
+  size: number,
+  preferLocalOnConflict: boolean,
+): boolean[] {
+  const localNorm = local?.length ? local : Array(size).fill(false);
+  const remoteNorm = remote?.length ? remote : Array(size).fill(false);
+  return Array.from({ length: size }, (_, index) => {
+    const localValue = Boolean(localNorm[index]);
+    const remoteValue = Boolean(remoteNorm[index]);
+    if (localValue === remoteValue) return localValue;
+    return preferLocalOnConflict ? localValue : remoteValue;
+  });
+}
+
+/** Rebuild Zone 1 staff rack from the merged event log (multi-user safe). */
+function deriveStaffStatesFromEvents(events: TimeEvent[]): boolean[] | null {
+  let touched = false;
+  const states = Array(4).fill(false) as boolean[];
+  for (const event of events) {
+    const type = event.type;
+    if (type === "Z1_STAFF_PICKUP_QUICK") {
+      touched = true;
+      const free = states.findIndex((picked) => !picked);
+      if (free >= 0) states[free] = true;
+      continue;
+    }
+    const pickup = type.match(/^Z1_STAFF_PICKUP_S(\d+)$/);
+    if (pickup) {
+      touched = true;
+      const index = Number(pickup[1]) - 1;
+      if (index >= 0 && index < states.length) states[index] = true;
+      continue;
+    }
+    const returned = type.match(/^Z1_STAFF_RETURN_S(\d+)$/);
+    if (returned) {
+      touched = true;
+      const index = Number(returned[1]) - 1;
+      if (index >= 0 && index < states.length) states[index] = false;
+    }
+  }
+  return touched ? states : null;
+}
+
+/** Rebuild Zone 1 spearhead rack from the merged event log (multi-user safe). */
+function deriveSpearheadStatesFromEvents(events: TimeEvent[]): boolean[] | null {
+  let touched = false;
+  const states = Array(SPEARHEAD_RACK_SIZE).fill(false) as boolean[];
+  for (const event of events) {
+    const type = event.type;
+    if (type === "Z1_SPEAR_PICKUP_QUICK") {
+      touched = true;
+      const free = states.findIndex((picked) => !picked);
+      if (free >= 0) states[free] = true;
+      continue;
+    }
+    const pickup = type.match(/^Z1_SPEAR_PICKUP_SP(\d+)$/);
+    if (pickup) {
+      touched = true;
+      const index = Number(pickup[1]) - 1;
+      if (index >= 0 && index < states.length) states[index] = true;
+      continue;
+    }
+    const returned = type.match(/^Z1_SPEAR_RETURN_SP(\d+)$/);
+    if (returned) {
+      touched = true;
+      const index = Number(returned[1]) - 1;
+      if (index >= 0 && index < states.length) states[index] = false;
+    }
+  }
+  return touched ? states : null;
+}
+
+function mergeForestBlocks(
+  local: ForestBlock[],
+  remote: ForestBlock[],
+  events: TimeEvent[],
+  preferLocalOnConflict: boolean,
+): ForestBlock[] {
+  const localBlocks = normalizeForestBlocks(local);
+  const remoteBlocks = normalizeForestBlocks(remote);
+  const merged = localBlocks.map((localBlock, index) => {
+    const remoteBlock = remoteBlocks[index] ?? localBlock;
+    let kfsType = localBlock.kfsType;
+    if (localBlock.kfsType !== remoteBlock.kfsType) {
+      if (localBlock.kfsType == null) kfsType = remoteBlock.kfsType;
+      else if (remoteBlock.kfsType == null) kfsType = localBlock.kfsType;
+      else kfsType = preferLocalOnConflict ? localBlock.kfsType : remoteBlock.kfsType;
+    }
+    const collected = preferLocalOnConflict
+      ? localBlock.collected
+      : Boolean(localBlock.collected || remoteBlock.collected);
+    return {
+      kfsType,
+      collected,
+      height: localBlock.height ?? remoteBlock.height,
+    };
+  });
+
+  let hasForestEvents = false;
+  const collected = merged.map((block) => block.collected);
+  for (const event of events) {
+    const type = event.type;
+    const collect = type.match(/^Z2_(?:R1_COLLECTED|R2_COLLECTED|FAKE_TOUCH)_B(\d+)$/);
+    if (collect) {
+      hasForestEvents = true;
+      const index = Number(collect[1]) - 1;
+      if (index >= 0 && index < collected.length) collected[index] = true;
+      continue;
+    }
+    const returned = type.match(/^Z2_(?:R1_RETURNED|R2_RETURNED|FAKE_RETURNED)_B(\d+)$/);
+    if (returned) {
+      hasForestEvents = true;
+      const index = Number(returned[1]) - 1;
+      if (index >= 0 && index < collected.length) collected[index] = false;
+    }
+  }
+
+  if (!hasForestEvents) return merged;
+  return merged.map((block, index) => ({ ...block, collected: collected[index] ?? false }));
+}
+
 /**
- * Merge a realtime echo into the court we own.
- * Per-court gear always keeps local (we are the writer) so stale upserts cannot roll back clicks.
- * Shared arena grid merges cell-wise; prefer local on conflict while local writes are in flight.
+ * Merge a realtime update into the court we own.
+ * Events are unioned; Zone 1 racks / Zone 2 collected flags rebuild from that log so
+ * multiple recorders on the same court stay aligned. While local writes are in flight,
+ * conflicting shared/arena cells keep local to avoid stale-echo rollback.
  */
 export function mergeSessionFromRemote(
   local: MatchSession,
   remote: MatchSession,
-  options?: { preferLocalShared?: boolean },
+  options?: { preferLocalShared?: boolean; preferLocalCourtGear?: boolean },
 ): MatchSession {
   const preferLocalShared = options?.preferLocalShared ?? false;
+  const preferLocalCourtGear = options?.preferLocalCourtGear ?? preferLocalShared;
   const events = mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
   const mergedRecorders = normalizeRecorderNames(local.recorders, remote.recorders);
 
+  const derivedStaff = deriveStaffStatesFromEvents(events);
+  const derivedSpearheads = deriveSpearheadStatesFromEvents(events);
+
   return migrateSession({
     ...mergeSharedFields(local, shared),
     tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid, preferLocalShared),
+    // Keep local clock while we have in-flight writes — remote timer echoes from gear
+    // patches used to reset prep/host and disable Start Match.
+    matchTimer: preferLocalShared ? local.matchTimer : (shared.matchTimer ?? local.matchTimer),
     events,
     totalPoints: sumEventPoints(events),
-    // Owned court — never let a stale cloud echo undo zone clicks.
-    staffStates: local.staffStates,
-    spearheadStates: local.spearheadStates,
-    forestBlocks: local.forestBlocks,
+    staffStates:
+      derivedStaff ??
+      mergeBooleanRack(local.staffStates, remote.staffStates, 4, preferLocalCourtGear),
+    spearheadStates:
+      derivedSpearheads ??
+      mergeBooleanRack(
+        local.spearheadStates,
+        remote.spearheadStates,
+        SPEARHEAD_RACK_SIZE,
+        preferLocalCourtGear,
+      ),
+    forestBlocks: mergeForestBlocks(
+      local.forestBlocks,
+      remote.forestBlocks,
+      events,
+      preferLocalCourtGear,
+    ),
     notes: remote.notes.length > local.notes.length ? remote.notes : local.notes,
     team: local.team ?? remote.team,
     university: local.university ?? remote.university,
@@ -192,7 +373,9 @@ export function mergeSessionFromRemote(
     opponentScore: remote.opponentScore ?? local.opponentScore,
     recorders: mergedRecorders,
     matchFinished: remote.matchFinished || local.matchFinished,
-    mode: local.mode ?? remote.mode,
+    mode: preferLocalShared
+      ? normalizeLoggingMode(local.mode ?? remote.mode)
+      : normalizeLoggingMode(remote.mode ?? local.mode),
   });
 }
 

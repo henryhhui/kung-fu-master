@@ -2,7 +2,7 @@
  * Zone 3 arena grid — same A→C layout on every court (not mirrored).
  */
 
-import { ARENA_CELLS, getArenaCellRenderOrder } from "@/features/game-rules/gameConstants";
+import { ARENA_CELLS, getArenaCellRenderOrder, getArenaSideLabels } from "@/features/game-rules/gameConstants";
 import type { ArenaTeam, CourtSide } from "@/features/match/types";
 
 interface ArenaHistoryGridProps {
@@ -19,14 +19,15 @@ export function ArenaHistoryGrid({
   showSideLabels = false,
 }: ArenaHistoryGridProps) {
   const renderOrder = getArenaCellRenderOrder(court);
+  const sideLabels = getArenaSideLabels(court);
 
   return (
     <div className={`inline-flex flex-col gap-0.5 ${className}`}>
       {showSideLabels && (
         <div className="flex justify-between type-mono-micro uppercase text-muted-foreground/50 px-0.5 leading-none">
-          <span>{court === "blue" ? "IN" : "OUT"}</span>
+          <span>{sideLabels.left}</span>
           <span className="opacity-60">{court}</span>
-          <span>{court === "blue" ? "OUT" : "IN"}</span>
+          <span>{sideLabels.right}</span>
         </div>
       )}
       <div className="grid grid-cols-3 gap-1 w-fit">

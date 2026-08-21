@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 import { useMatchSession } from "@/features/match-session/useMatchSession";
 import type { ArenaTeam, CourtSide, MatchSession, ScrollType } from "@/features/match/types";
-import { ARENA_CELLS, canPickupSpearheadAtSlot, COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT, getArenaCellRenderOrder, getStaffRackRenderOrder, MATCH_DURATION_SECONDS, SPEARHEAD_RACK_SIZE } from "@/features/game-rules/gameConstants";
+import { ARENA_CELLS, canPickupSpearheadAtSlot, COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT, getArenaCellRenderOrder, getArenaSideLabels, getStaffRackRenderOrder, MATCH_DURATION_SECONDS, SPEARHEAD_RACK_SIZE } from "@/features/game-rules/gameConstants";
 import { getAssembledGearLocks, canReturnSpearheadSlot, canReturnStaffSlot, pickGearForAssembly, pickStaffForOpponentPoke } from "@/features/game-rules/zone1Gear";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
@@ -28,6 +28,7 @@ import {
   describeSpearheadPickup,
   describeStaffPickup,
   describeWeaponAssembly,
+  isQuickZone1Event,
   isArenaKfsEntryEvent,
   isAttackerOpponentArenaPokeEvent,
   isWeaponAssemblyEvent,
@@ -59,6 +60,7 @@ import {
   isEngagedCourtSession,
   isTouchedSession,
   isMatchClockActiveForMatch,
+  mergeArenaGrids,
 } from "@/features/match/storage";
 import { formatRecorderDisplay } from "@/features/match/recorders";
 import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
@@ -113,6 +115,7 @@ export default function DashboardPage() {
   const [courtSwitching, setCourtSwitching] = useState(false);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinError, setJoinError] = useState("");
+  const [zone1QuickMode, setZone1QuickMode] = useState(false);
   const basePath = import.meta.env.BASE_URL || "/";
   const { revision: rosterRevision } = useTeamRobotNames();
   const prevPathRef = useRef<string | null>(null);
@@ -223,7 +226,7 @@ export default function DashboardPage() {
     !matchFinished &&
     liveMatchScoring;
   const zone1Editable = canScoreZones;
-  const opponentCourtSession = court === "red" ? blueSessionRaw : redSessionRaw;
+  const opponentCourtSession = controlCourt === "red" ? blueSessionRaw : redSessionRaw;
   const staffStates = controlledSession?.staffStates ?? Array(4).fill(false);
   const spearheadStates = controlledSession?.spearheadStates ?? Array(SPEARHEAD_RACK_SIZE).fill(false);
   const opponentSpearheads = opponentCourtSession?.spearheadStates ?? Array(SPEARHEAD_RACK_SIZE).fill(false);
@@ -236,7 +239,12 @@ export default function DashboardPage() {
   const forestBlocks = activeSession?.forestBlocks ?? defaultForestBlocks;
   const scoringForestBlocks = controlledSession?.forestBlocks ?? forestBlocks;
 
-  const arenaGrid = activeSession?.tttGrid ?? (Array(9).fill(null) as ArenaTeam[]);
+  // Zone 3 is shared — union both court rows so a lagging row still shows the other's placements.
+  const arenaGrid = mergeArenaGrids(
+    activeSession?.tttGrid,
+    opponentCourtSession?.tttGrid,
+    true,
+  );
   const kfmWinner = detectKungFuMasterWin(arenaGrid);
   const r1ArenaPlacedCount = arenaGrid.filter((team, index) => team === controlCourt && ARENA_CELLS[index].row === 1).length;
   const r2ArenaPlacedCount = arenaGrid.filter((team, index) => team === controlCourt && ARENA_CELLS[index].row !== 1).length;
@@ -268,13 +276,28 @@ export default function DashboardPage() {
   const opponentPokeCount =
     scoringSession?.events.filter((event) => isAttackerOpponentArenaPokeEvent(event.type, controlCourt))
       .length ?? 0;
-  const hasPokeStaff = staffStates.some((picked, index) => picked && !lockedStaff.has(index));
+  // Two different teams on the match: each assembled weapon enables one opponent-KFS poke.
   const canOpponentPoke =
-    canScoreZones && weaponsAssembled > opponentPokeCount && hasPokeStaff;
+    canScoreZones && isPaired && weaponsAssembled > opponentPokeCount;
 
   const hasAssembledWeapon = weaponsAssembled > 0;
   const canLogArenaEntry = canLogEventsOnCourt && kfsArenaEntryCount < totalCollectedKfs;
   const zone2PrepEditable = onControlledCourtView && hasMyTeam && isPrepPhase;
+  const zone1ModeLocked = zone1QuickMode && (!isPrepPhase || matchFinished);
+
+  useEffect(() => {
+    const session = controlledSession ?? activeSession;
+    if (!session) return;
+    const hasQuickZone1 = (session.events ?? []).some((event) => isQuickZone1Event(event.type));
+    if (hasQuickZone1) {
+      setZone1QuickMode(true);
+      return;
+    }
+    // New/clean sessions default back to detailed.
+    if ((session.events?.length ?? 0) === 0) {
+      setZone1QuickMode(false);
+    }
+  }, [controlledSession?.id, controlledSession?.events, activeSession?.id, activeSession?.events]);
 
   useEffect(() => {
     // Safety net: if any state path produces a KFM board, always stop the match clock.
@@ -297,6 +320,19 @@ export default function DashboardPage() {
     );
   };
 
+  const handleQuickStaffPickup = () => {
+    if (!zone1Editable) return;
+    const index = staffStates.findIndex((picked) => !picked);
+    if (index < 0) return;
+    const states = [...staffStates];
+    states[index] = true;
+    const event = describeStaffPickup(index, true, true);
+    applyWritablePatch(
+      { staffStates: states },
+      [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+    );
+  };
+
   const handleSpearheadPickup = (index: number) => {
     if (!zone1Editable) return;
     const nextState = !spearheadStates[index];
@@ -309,6 +345,28 @@ export default function DashboardPage() {
     const states = [...spearheadStates];
     states[index] = nextState;
     const event = describeSpearheadPickup(index, nextState);
+    applyWritablePatch(
+      { spearheadStates: states },
+      [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
+    );
+  };
+
+  const handleQuickSpearheadPickup = () => {
+    if (!zone1Editable) return;
+    const index = spearheadStates.findIndex(
+      (picked, slot) =>
+        !picked &&
+        canPickupSpearheadAtSlot(
+          slot,
+          spearheadStates,
+          weaponsAssembled,
+          opponentSpearheads,
+        ),
+    );
+    if (index < 0) return;
+    const states = [...spearheadStates];
+    states[index] = true;
+    const event = describeSpearheadPickup(index, true, true);
     applyWritablePatch(
       { spearheadStates: states },
       [{ matchTime: currentMatchTime(), type: event.type, description: event.text, points: event.points }],
@@ -424,20 +482,20 @@ export default function DashboardPage() {
     } else if (currentOccupant !== null && currentOccupant !== controlCourt) {
       if (!canOpponentPoke) return;
 
+      // Prefer clearing an unlocked staff when one is free; still allow the poke if all
+      // held staff are assembly-locked (weapon quota already gates how many pokes you get).
       const staffIndex = pickStaffForOpponentPoke(staffStates, lockedStaff);
-      if (staffIndex < 0) return;
-
       const victimCourt = currentOccupant;
       const victimSession = victimCourt === "red" ? redSessionRaw : blueSessionRaw;
       const newGrid = [...arenaGrid] as ArenaTeam[];
       newGrid[cellIndex] = null;
       const newStaff = [...staffStates];
-      newStaff[staffIndex] = false;
+      if (staffIndex >= 0) newStaff[staffIndex] = false;
       const pokeEvent = describeOpponentArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
       const victimEvent = describeVictimArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
 
       applyWritablePatch(
-        { tttGrid: newGrid, staffStates: newStaff },
+        { tttGrid: newGrid, ...(staffIndex >= 0 ? { staffStates: newStaff } : {}) },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
         victimSession
           ? {
@@ -591,6 +649,7 @@ export default function DashboardPage() {
   const staffIndices = getStaffRackRenderOrder(court);
   const spearheadIndices = [0, 1, 2, 3, 4, 5];
   const forestSideLabels = getForestSideLabels(court);
+  const arenaSideLabels = getArenaSideLabels(court);
   const forestRenderOrder = getForestBlockRenderOrder(court);
   const sideLabelClass =
     "type-mono-micro font-bold text-muted-foreground/45 uppercase select-none";
@@ -672,13 +731,27 @@ export default function DashboardPage() {
               <span className="type-heading text-current">
                 Zone 1 — Martial Club
               </span>
-              <span className="type-mono-caption border border-current/20 bg-background/40 backdrop-blur-md px-1.5 py-0.5 rounded-md font-bold">
-                {weaponsAssembled}× Weapon
-              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (zone1ModeLocked) return;
+                    setZone1QuickMode((value) => !value);
+                  }}
+                  disabled={zone1ModeLocked}
+                  title={zone1ModeLocked ? "Mode locked after match start" : undefined}
+                  className="type-mono-micro border border-current/20 bg-background/40 backdrop-blur-md px-1.5 py-0.5 rounded-md font-bold hover:bg-background/60 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {zone1QuickMode ? "Detailed" : "Quick"}
+                </button>
+                <span className="type-mono-caption border border-current/20 bg-background/40 backdrop-blur-md px-1.5 py-0.5 rounded-md font-bold">
+                  {weaponsAssembled}× Weapon
+                </span>
+              </div>
             </div>
 
             <div className={zoneBodyClass}>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 max-md:grid-cols-1 gap-1.5">
                 <div className="space-y-0.5">
                   <div className={sideLabelClass} style={{ color: "rgb(155, 95, 0)" }}>
                     Staff Rack
@@ -687,32 +760,51 @@ export default function DashboardPage() {
                     style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
                     className="flex h-11 items-center justify-center border border-border/70 rounded-md px-1.5 bg-muted/15 gap-1.5"
                   >
-                    <span className={sideLabelClass}>{court === "blue" ? "OUT" : "IN"}</span>
-                    <div className="flex gap-1">
-                      {staffIndices.map((index) => {
-                        const staffPicked = staffStates[index];
-                        const staffLocked = staffPicked && lockedStaff.has(index);
-                        return (
-                        <button
-                          key={index}
-                          onClick={() => handleStaffPickup(index)}
-                          disabled={!zone1Editable || staffLocked}
-                          className={`w-7 h-7 rounded-full border flex flex-col items-center justify-center type-caption font-bold transition-all
-                            ${staffPicked
-                              ? staffLocked
-                                ? "bg-red-600/80 border-red-700/80 text-white shadow-md cursor-not-allowed"
-                                : "bg-red-600 border-red-700 text-white shadow-md scale-105"
-                              : !zone1Editable
-                                ? "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-not-allowed"
-                                : "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground"
-                            }`}
-                        >
-                          <span>S{index + 1}</span>
-                        </button>
-                        );
-                      })}
-                    </div>
-                    <span className={sideLabelClass}>{court === "blue" ? "IN" : "OUT"}</span>
+                    {!zone1QuickMode && (
+                      <span className={sideLabelClass}>{court === "blue" ? "OUT" : "IN"}</span>
+                    )}
+                    {zone1QuickMode ? (
+                      <button
+                        type="button"
+                        onClick={handleQuickStaffPickup}
+                        disabled={!zone1Editable || staffStates.every(Boolean)}
+                        className={`h-8 min-w-[8.5rem] rounded-md border font-bold uppercase tracking-wide transition-all type-caption ${
+                          zone1Editable && !staffStates.every(Boolean)
+                            ? "bg-red-600/95 text-white border-red-700 hover:brightness-105 shadow-sm"
+                            : "bg-muted text-muted-foreground/40 border-border/40 cursor-not-allowed"
+                        }`}
+                      >
+                        + Staff Taken
+                      </button>
+                    ) : (
+                      <div className="flex flex-nowrap gap-1">
+                        {staffIndices.map((index) => {
+                          const staffPicked = staffStates[index];
+                          const staffLocked = staffPicked && lockedStaff.has(index);
+                          return (
+                          <button
+                            key={index}
+                            onClick={() => handleStaffPickup(index)}
+                            disabled={!zone1Editable || staffLocked}
+                            className={`w-7 h-7 shrink-0 rounded-full border flex flex-col items-center justify-center type-caption font-bold transition-all
+                              ${staffPicked
+                                ? staffLocked
+                                  ? "bg-red-600/80 border-red-700/80 text-white shadow-md cursor-not-allowed"
+                                  : "bg-red-600 border-red-700 text-white shadow-md scale-105"
+                                : !zone1Editable
+                                  ? "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-not-allowed"
+                                  : "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground"
+                              }`}
+                          >
+                            <span>S{index + 1}</span>
+                          </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {!zone1QuickMode && (
+                      <span className={sideLabelClass}>{court === "blue" ? "IN" : "OUT"}</span>
+                    )}
                   </div>
                 </div>
 
@@ -724,55 +816,92 @@ export default function DashboardPage() {
                     style={{ borderColor: "rgba(155, 95, 0, 0.35)" }}
                     className="flex h-11 items-center justify-center border border-border/70 rounded-md px-1.5 bg-muted/15 gap-1.5"
                   >
-                    <span className={sideLabelClass}>OUT</span>
-                    <div className="flex gap-0.5 flex-wrap justify-center">
-                      {spearheadIndices.map((index) => {
-                        const ownPicked = spearheadStates[index];
-                        const spearLocked = ownPicked && lockedSpearheads.has(index);
-                        const takenByOpponent = opponentSpearheads[index] && !ownPicked;
-                        const canPickThis =
-                          zone1Editable &&
-                          !spearLocked &&
-                          (ownPicked ||
-                            canPickupSpearheadAtSlot(
-                              index,
-                              spearheadStates,
-                              weaponsAssembled,
-                              opponentSpearheads,
-                            ));
-
-                        let spearClass =
-                          "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground";
-                        if (ownPicked) {
-                          spearClass = spearLocked
-                            ? "bg-slate-500/80 border-slate-600/80 text-white shadow-md cursor-not-allowed"
-                            : "bg-slate-500 border-slate-600 text-white shadow-md scale-105";
-                        } else if (takenByOpponent) {
-                          spearClass =
-                            "bg-zinc-600/90 border-zinc-700 text-zinc-200 opacity-80 cursor-not-allowed shadow-inner brightness-75";
-                        } else if (!zone1Editable) {
-                          spearClass = "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-not-allowed";
+                    {!zone1QuickMode && <span className={sideLabelClass}>OUT</span>}
+                    {zone1QuickMode ? (
+                      <button
+                        type="button"
+                        onClick={handleQuickSpearheadPickup}
+                        disabled={
+                          !zone1Editable ||
+                          !spearheadStates.some(
+                            (picked, index) =>
+                              !picked &&
+                              canPickupSpearheadAtSlot(
+                                index,
+                                spearheadStates,
+                                weaponsAssembled,
+                                opponentSpearheads,
+                              ),
+                          )
                         }
+                        className={`h-8 min-w-[8.5rem] rounded-md border font-bold uppercase tracking-wide transition-all type-caption ${
+                          zone1Editable &&
+                          spearheadStates.some(
+                            (picked, index) =>
+                              !picked &&
+                              canPickupSpearheadAtSlot(
+                                index,
+                                spearheadStates,
+                                weaponsAssembled,
+                                opponentSpearheads,
+                              ),
+                          )
+                            ? "bg-slate-600/95 text-white border-slate-700 hover:brightness-105 shadow-sm"
+                            : "bg-muted text-muted-foreground/40 border-border/40 cursor-not-allowed"
+                        }`}
+                      >
+                        + Spearhead Taken
+                      </button>
+                    ) : (
+                      <div className="flex flex-nowrap gap-0.5 justify-center">
+                        {spearheadIndices.map((index) => {
+                          const ownPicked = spearheadStates[index];
+                          const spearLocked = ownPicked && lockedSpearheads.has(index);
+                          const takenByOpponent = opponentSpearheads[index] && !ownPicked;
+                          const canPickThis =
+                            zone1Editable &&
+                            !spearLocked &&
+                            (ownPicked ||
+                              canPickupSpearheadAtSlot(
+                                index,
+                                spearheadStates,
+                                weaponsAssembled,
+                                opponentSpearheads,
+                              ));
 
-                        return (
-                          <button
-                            key={index}
-                            type="button"
-                            title={
-                              takenByOpponent
-                                ? `SP${index + 1} taken by ${court === "red" ? "blue" : "red"} court`
-                                : `Spearhead SP${index + 1}`
-                            }
-                            onClick={() => handleSpearheadPickup(index)}
-                            disabled={!canPickThis}
-                            className={`w-6 h-6 rounded-full border flex items-center justify-center type-micro font-bold transition-all ${spearClass}`}
-                          >
-                            <span>SP{index + 1}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span className={sideLabelClass}>IN</span>
+                          let spearClass =
+                            "border-border/80 text-muted-foreground bg-background hover:border-slate-400 hover:text-foreground";
+                          if (ownPicked) {
+                            spearClass = spearLocked
+                              ? "bg-slate-500/80 border-slate-600/80 text-white shadow-md cursor-not-allowed"
+                              : "bg-slate-500 border-slate-600 text-white shadow-md scale-105";
+                          } else if (takenByOpponent) {
+                            spearClass =
+                              "bg-zinc-600/90 border-zinc-700 text-zinc-200 opacity-80 cursor-not-allowed shadow-inner brightness-75";
+                          } else if (!zone1Editable) {
+                            spearClass = "border-border/40 text-muted-foreground/40 bg-muted/30 cursor-not-allowed";
+                          }
+
+                          return (
+                            <button
+                              key={index}
+                              type="button"
+                              title={
+                                takenByOpponent
+                                  ? `SP${index + 1} taken by ${court === "red" ? "blue" : "red"} court`
+                                  : `Spearhead SP${index + 1}`
+                              }
+                              onClick={() => handleSpearheadPickup(index)}
+                              disabled={!canPickThis}
+                              className={`w-6 h-6 shrink-0 rounded-full border flex items-center justify-center type-micro font-bold transition-all ${spearClass}`}
+                            >
+                              <span>SP{index + 1}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {!zone1QuickMode && <span className={sideLabelClass}>IN</span>}
                   </div>
                 </div>
               </div>
@@ -918,15 +1047,15 @@ export default function DashboardPage() {
 
               <div className="flex-1 flex flex-row items-stretch gap-0.5 min-h-0">
               <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
-                <span className={verticalSideLabelClass}>IN</span>
+                <span className={verticalSideLabelClass}>{arenaSideLabels.left}</span>
               </div>
 
               <div className="flex-1 grid grid-cols-3 grid-rows-3 gap-0.5 w-full min-h-0">
                 {getArenaCellRenderOrder(court).map((index) => {
                     const cell = ARENA_CELLS[index];
                     const occupant = arenaGrid[index];
-                    const isOwnCell = occupant === court;
-                    const isOpponentCell = occupant !== null && occupant !== court;
+                    const isOwnCell = occupant === controlCourt;
+                    const isOpponentCell = occupant !== null && occupant !== controlCourt;
                     const isR1Row = cell.row === 1;
                     const canPlaceFromZone2 =
                       isR1Row ? r1ArenaPlacedCount < scoringR1Collected : r2ArenaPlacedCount < scoringR2Collected;
@@ -956,8 +1085,16 @@ export default function DashboardPage() {
                     return (
                       <button
                         key={cell.label}
+                        type="button"
                         onClick={() => handleArenaCell(index)}
                         disabled={!canClickCell}
+                        title={
+                          isOpponentCell && canOpponentPoke
+                            ? `Poke ${occupant?.toUpperCase()} KFS at ${cell.label}`
+                            : isOpponentCell
+                              ? "Opponent KFS — assemble a weapon to poke"
+                              : undefined
+                        }
                         style={cellStyle}
                         className={`relative h-full min-h-0 w-full rounded-md border flex flex-col items-center justify-center transition-all type-caption font-bold shadow-xs ${cellBg} ${cellBorder} ${cellText} ${
                           canClickCell ? "active:scale-95 cursor-pointer" : "cursor-not-allowed opacity-90"
@@ -979,7 +1116,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="w-3.5 sm:w-4 shrink-0 flex items-center justify-center select-none">
-                <span className={verticalSideLabelClass}>OUT</span>
+                <span className={verticalSideLabelClass}>{arenaSideLabels.right}</span>
               </div>
               </div>
             </div>

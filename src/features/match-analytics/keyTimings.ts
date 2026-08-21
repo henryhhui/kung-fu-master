@@ -3,7 +3,9 @@
  *
  * Match clock: 0:00 at game start (after 1-min setup) through 3:00.
  * Stage Δ: elapsed since the previous milestone in game-flow order.
- * Z2 R1/R2 and Z3 row boxes store Δ by collection/placement order in each box.
+ * Z2 R1/R2 and Z3 bottom/mid/top Δ follow chronological first-hit order
+ * (e.g. mid → bottom → top), not a fixed row sequence.
+ * Arena entry Δ is always vs 1st R1 KFS (first arena entry must be R1).
  */
 
 import type { MatchSession } from "@/features/match/types";
@@ -24,7 +26,7 @@ export interface KeyTimingDefinition {
   getAbsolute: (metrics: MatchSessionMetrics) => number | null;
 }
 
-/** Milestones shown in timing table & key timing strip (game-flow order). */
+/** Milestones shown in timing table & key timing strip (display order). */
 export const KEY_TIMING_MILESTONES: KeyTimingDefinition[] = [
   {
     id: "weapon",
@@ -95,8 +97,13 @@ export const KEY_TIMING_MILESTONES: KeyTimingDefinition[] = [
 export interface KeyTimingRow {
   definition: KeyTimingDefinition;
   absolute: number | null;
-  /** Seconds since previous milestone; Z2 KFS + Z3 rows use order-based Δ per box. */
+  /**
+   * Seconds since the previous milestone in chronological order.
+   * Z2 KFS + Z3 rows: Δ follows first-hit time order (any permutation).
+   */
   stageDelta: number | null;
+  /** 1-based order among order-based peers (Z2 KFS / Z3 rows), when hit. */
+  orderIndex?: number | null;
 }
 
 const Z2_KFS_MILESTONE_IDS = new Set(["r1_kfs", "r2_kfs"]);
@@ -109,68 +116,91 @@ function latestMilestoneTime(metrics: MatchSessionMetrics, milestoneIds: Set<str
   return times.length > 0 ? Math.max(...times) : null;
 }
 
-/** Stage Δ per box when milestones share a zone but order varies (Z2 R1/R2, Z3 rows). */
+/**
+ * Stage Δ for milestones whose relative order varies by match.
+ * Sorts by first-hit absolute time, then Δ from the previous hit (or anchor).
+ */
 function computeOrderedStageDeltas(
   metrics: MatchSessionMetrics,
   milestoneIds: Set<string>,
   anchorBeforeFirst: number | null,
-): Map<string, number | null> {
+): { deltas: Map<string, number | null>; order: Map<string, number | null> } {
   const deltas = new Map<string, number | null>();
+  const order = new Map<string, number | null>();
   const placed = KEY_TIMING_MILESTONES.filter((definition) => milestoneIds.has(definition.id))
     .map((definition) => ({
       id: definition.id,
       absolute: definition.getAbsolute(metrics),
     }))
     .filter((entry): entry is { id: string; absolute: number } => entry.absolute !== null)
-    .sort((a, b) => a.absolute - b.absolute);
+    .sort((a, b) => {
+      if (a.absolute !== b.absolute) return a.absolute - b.absolute;
+      return a.id.localeCompare(b.id);
+    });
 
   let previous = anchorBeforeFirst;
-  for (const entry of placed) {
+  placed.forEach((entry, index) => {
     deltas.set(entry.id, previous === null ? entry.absolute : entry.absolute - previous);
+    order.set(entry.id, index + 1);
     previous = entry.absolute;
-  }
+  });
 
   for (const id of milestoneIds) {
     if (!deltas.has(id)) deltas.set(id, null);
+    if (!order.has(id)) order.set(id, null);
   }
 
-  return deltas;
+  return { deltas, order };
 }
 
 export function computeKeyTimingRows(metrics: MatchSessionMetrics): KeyTimingRow[] {
   let chainAnchor: number | null = null;
   const rows: KeyTimingRow[] = [];
-  let z2Deltas: Map<string, number | null> | null = null;
-  let z3Deltas: Map<string, number | null> | null = null;
+  let z2Ordered: ReturnType<typeof computeOrderedStageDeltas> | null = null;
+  let z3Ordered: ReturnType<typeof computeOrderedStageDeltas> | null = null;
 
   for (const definition of KEY_TIMING_MILESTONES) {
     const absolute = definition.getAbsolute(metrics);
 
     if (Z2_KFS_MILESTONE_IDS.has(definition.id)) {
-      if (!z2Deltas) {
-        z2Deltas = computeOrderedStageDeltas(metrics, Z2_KFS_MILESTONE_IDS, chainAnchor);
+      if (!z2Ordered) {
+        z2Ordered = computeOrderedStageDeltas(metrics, Z2_KFS_MILESTONE_IDS, chainAnchor);
       }
       rows.push({
         definition,
         absolute,
-        stageDelta: absolute !== null ? (z2Deltas.get(definition.id) ?? null) : null,
+        stageDelta: absolute !== null ? (z2Ordered.deltas.get(definition.id) ?? null) : null,
+        orderIndex: absolute !== null ? (z2Ordered.order.get(definition.id) ?? null) : null,
       });
       continue;
     }
 
     if (definition.id === "arena_entry") {
-      const z2Latest = latestMilestoneTime(metrics, Z2_KFS_MILESTONE_IDS);
-      if (z2Latest !== null) chainAnchor = z2Latest;
+      // First arena entry must be R1 — stage Δ is time since 1st R1 KFS collected.
+      const r1Time = metrics.firstR1KfsZone2Time;
+      let stageDelta: number | null = null;
+      if (absolute !== null && r1Time !== null) {
+        stageDelta = absolute - r1Time;
+        chainAnchor = absolute;
+      } else if (absolute !== null) {
+        chainAnchor = absolute;
+      }
+      rows.push({ definition, absolute, stageDelta });
+      continue;
     }
 
     if (Z3_ROW_MILESTONE_IDS.has(definition.id)) {
-      if (!z3Deltas) {
-        z3Deltas = computeOrderedStageDeltas(metrics, Z3_ROW_MILESTONE_IDS, chainAnchor);
+      if (!z3Ordered) {
+        // Always anchor Z3 row chain on arena entry (not weapon / Z2), then Δ by
+        // first-placement time order across bottom / mid / top.
+        const z3Anchor = metrics.firstKfsArenaEntryTime;
+        z3Ordered = computeOrderedStageDeltas(metrics, Z3_ROW_MILESTONE_IDS, z3Anchor);
       }
       rows.push({
         definition,
         absolute,
-        stageDelta: absolute !== null ? (z3Deltas.get(definition.id) ?? null) : null,
+        stageDelta: absolute !== null ? (z3Ordered.deltas.get(definition.id) ?? null) : null,
+        orderIndex: absolute !== null ? (z3Ordered.order.get(definition.id) ?? null) : null,
       });
       continue;
     }

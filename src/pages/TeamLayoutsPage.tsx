@@ -69,7 +69,12 @@ function LayoutCard({ layout, onPreview, onEdit, onSwapCourt, onDelete }: Layout
 
       <div className="bg-white border-y border-border/50">
         <ForestMapFrame court={layout.court} size="sm" className="border-0 shadow-none rounded-none">
-          <ForestMapGrid blocks={layout.forestBlocks} court={layout.court} size="md" />
+          <ForestMapGrid
+            blocks={layout.forestBlocks}
+            court={layout.court}
+            size="lg"
+            labelSize="dashboard"
+          />
         </ForestMapFrame>
       </div>
 
@@ -344,6 +349,7 @@ export default function TeamLayoutsPage() {
                     blocks={previewLayout.forestBlocks}
                     court={previewCourt}
                     size="xl"
+                    labelSize="dashboard"
                     showSideLabels
                   />
                 </ForestMapWithR2Zones>

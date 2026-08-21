@@ -4,7 +4,7 @@
 
 import { resolveForestLayoutId } from "@/features/game-rules/forestLayoutCatalog";
 import { formatTeamLabel } from "@/features/game-rules/teamRoster";
-import type { ArenaTeam, MatchSession } from "@/features/match/types";
+import type { ArenaTeam, CourtSide, MatchSession } from "@/features/match/types";
 import { ARENA_CELLS } from "@/features/game-rules/gameConstants";
 import { detectKungFuMasterWin } from "@/features/match-analytics/arenaWinDetection";
 import {
@@ -17,6 +17,7 @@ import {
   isR2CollectEvent,
   isSpearheadPickupEvent,
   isWeaponAssemblyEvent,
+  parseArenaPlaceEvent,
 } from "@/features/match/events/matchEvents";
 
 export interface MatchSessionMetrics {
@@ -51,7 +52,13 @@ export interface MatchSessionMetrics {
 }
 
 function chronologicalEvents(session: MatchSession) {
-  return [...session.events].sort((a, b) => a.matchTime - b.matchTime);
+  return [...session.events].sort((a, b) => {
+    if (a.matchTime !== b.matchTime) return a.matchTime - b.matchTime;
+    const aLogged = a.loggedAt ?? 0;
+    const bLogged = b.loggedAt ?? 0;
+    if (aLogged !== bLogged) return aLogged - bLogged;
+    return a.id.localeCompare(b.id);
+  });
 }
 
 function firstEventTime(events: MatchSession["events"], predicate: (type: string) => boolean): number | null {
@@ -67,12 +74,23 @@ function nthEventTime(
   return matches[n - 1]?.matchTime ?? null;
 }
 
-function firstZ3RowTime(events: MatchSession["events"], row: 1 | 2 | 3): number | null {
-  const labels = ARENA_CELLS.filter((cell) => cell.row === row).map((cell) => cell.label);
-  const match = events.find(
-    (event) => isArenaPlaceEvent(event.type) && labels.some((label) => event.type.endsWith(`_${label}`)),
+/** First placement time on a Zone 3 row for this court (A1–C1 / A2–C2 / A3–C3). */
+function firstZ3RowTime(
+  events: MatchSession["events"],
+  row: 1 | 2 | 3,
+  court: CourtSide,
+): number | null {
+  const labels = new Set(
+    ARENA_CELLS.filter((cell) => cell.row === row).map((cell) => cell.label),
   );
-  return match?.matchTime ?? null;
+  for (const event of events) {
+    const placed = parseArenaPlaceEvent(event.type);
+    if (!placed) continue;
+    if (placed.court !== court) continue;
+    if (!labels.has(placed.cellLabel)) continue;
+    return event.matchTime;
+  }
+  return null;
 }
 
 export function buildForestLayoutKey(session: MatchSession): string {
@@ -134,9 +152,9 @@ export function computeMatchSessionMetrics(session: MatchSession): MatchSessionM
     secondZ3PlacementTime: nthEventTime(events, isArenaPlaceEvent, 2),
     thirdZ3PlacementTime: nthEventTime(events, isArenaPlaceEvent, 3),
     firstKfsArenaEntryTime: firstEventTime(events, isArenaKfsEntryEvent),
-    firstZ3Row3Time: firstZ3RowTime(events, 3),
-    firstZ3Row2Time: firstZ3RowTime(events, 2),
-    firstZ3Row1Time: firstZ3RowTime(events, 1),
+    firstZ3Row3Time: firstZ3RowTime(events, 3, session.court),
+    firstZ3Row2Time: firstZ3RowTime(events, 2, session.court),
+    firstZ3Row1Time: firstZ3RowTime(events, 1, session.court),
     firstScrollPlacedInArenaTime: firstEventTime(events, isArenaPlaceEvent),
     kungFuMasterTime: firstEventTime(events, isKfmWinEvent),
     prepCompleteTime: firstEventTime(events, isPrepCompleteEvent),

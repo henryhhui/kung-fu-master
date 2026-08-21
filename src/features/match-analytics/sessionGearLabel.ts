@@ -12,6 +12,7 @@ import {
 export interface SessionGearSummary {
   spearheads: string;
   spearheadIds: string[];
+  spearheadCount: number;
   weapons: string;
   r1Count: number;
   r1Ids: string;
@@ -69,10 +70,31 @@ function formatCountAndIds(count: number, ids: string[]): { count: number; label
   return { count, label: `${count} · ${ids.join(", ")}` };
 }
 
+function spearheadIdsFromEvents(session: MatchSession): string[] {
+  const seen = new Set<string>();
+  for (const event of session.events ?? []) {
+    const match = event.type.match(/^Z1_SPEAR_PICKUP_SP(\d+)$/);
+    if (!match) continue;
+    seen.add(`SP${match[1]}`);
+  }
+  return Array.from(seen).sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
+}
+
+function quickSpearheadPickupCount(session: MatchSession): number {
+  return (session.events ?? []).filter((event) => event.type === "Z1_SPEAR_PICKUP_QUICK").length;
+}
+
 export function buildSessionGearSummary(session: MatchSession): SessionGearSummary {
-  const spearheadIds = (session.spearheadStates ?? [])
-    .map((taken, index) => (taken ? `SP${index + 1}` : null))
-    .filter((value): value is string => value !== null);
+  const quickCount = quickSpearheadPickupCount(session);
+  const fromEvents = spearheadIdsFromEvents(session);
+  const spearheadIds =
+    quickCount > 0
+      ? []
+      : fromEvents.length > 0
+      ? fromEvents
+      : (session.spearheadStates ?? [])
+          .map((taken, index) => (taken ? `SP${index + 1}` : null))
+          .filter((value): value is string => value !== null);
 
   const weaponCount =
     session.events?.filter((event) => isWeaponAssemblyEvent(event.type)).length ?? 0;
@@ -93,8 +115,14 @@ export function buildSessionGearSummary(session: MatchSession): SessionGearSumma
   const allKfsCount = [...allKfsIds, ...fakeIds].length;
 
   return {
-    spearheads: spearheadIds.length > 0 ? spearheadIds.join(", ") : "—",
+    spearheads:
+      quickCount > 0
+        ? `SP x${quickCount}`
+        : spearheadIds.length > 0
+          ? spearheadIds.join(", ")
+          : "—",
     spearheadIds,
+    spearheadCount: quickCount > 0 ? quickCount : spearheadIds.length,
     weapons: weaponCount > 0 ? String(weaponCount) : "—",
     r1Count: r1.count,
     r1Ids: r1.label,

@@ -110,11 +110,11 @@ export function DashboardHeader({
   };
 
   return (
-    <header className="glass-header relative">
-      <div className="px-2 sm:px-3 py-2 flex items-center gap-2 min-w-0">
+    <header className="glass-header relative @container">
+      <div className="px-2 sm:px-3 py-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
         <a href={basePath} className="flex items-center gap-1.5 shrink-0 min-w-0">
           <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-7 w-auto shrink-0" />
-          <span className="type-label font-semibold tracking-tight text-foreground truncate hidden sm:inline">
+          <span className="type-label font-semibold tracking-tight text-foreground truncate hidden @[18rem]:inline">
             HKU Robocon
           </span>
         </a>
@@ -124,7 +124,7 @@ export function DashboardHeader({
           onClick={() => void copyMatchId()}
           title={idCopied ? "Copied" : "Copy match ID"}
           className={cn(
-            "inline-flex items-center gap-1 min-w-0 max-w-[min(100%,14rem)] font-mono type-caption sm:type-label",
+            "inline-flex items-center gap-1 min-w-0 max-w-[min(100%,14rem)] font-mono type-caption @[28rem]:type-label",
             "border border-primary/30 px-1.5 py-0.5 rounded text-primary",
             "hover:border-primary/55 hover:bg-primary/5 transition-colors",
             idCopied && "border-emerald-500/45 text-emerald-700 bg-emerald-500/10",
@@ -142,8 +142,8 @@ export function DashboardHeader({
         <CloudSyncBadge status={syncStatus} hint={syncHint} />
       </div>
 
-      <div className="px-2 sm:px-3 pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+      <div className="px-2 sm:px-3 pb-2 grid gap-1.5 min-w-0 @[44rem]:grid-cols-[minmax(0,1fr)_auto] @[44rem]:items-center">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           {editingRecorder ? (
             <form
               onSubmit={(event) => {
@@ -157,7 +157,7 @@ export function DashboardHeader({
                 value={recorderDraft}
                 onChange={(event) => setRecorderDraft(event.target.value)}
                 placeholder="Recorder name"
-                className="h-7 w-[120px] sm:w-[140px] px-1.5 type-caption glass-input"
+                className="h-7 w-[120px] @[28rem]:w-[140px] px-1.5 type-caption glass-input"
                 aria-label="Recorder name"
                 autoFocus
               />
@@ -230,7 +230,10 @@ export function DashboardHeader({
             ))}
           </div>
 
-          <form onSubmit={submitJoin} className="flex items-center gap-1 shrink-0 min-w-0">
+          <form
+            onSubmit={submitJoin}
+            className="flex items-center gap-1 min-w-0 w-full @[28rem]:w-auto basis-full @[28rem]:basis-auto"
+          >
             <div className="flex shrink-0 rounded border border-border/50 overflow-hidden h-7">
               {(["blue", "red"] as const).map((side) => (
                 <button
@@ -264,30 +267,30 @@ export function DashboardHeader({
               value={joinInput}
               onChange={(event) => setJoinInput(event.target.value)}
               placeholder={DEFAULT_MATCH_ID_HINT}
-              className="h-7 w-[7.25rem] sm:w-[8.5rem] px-1.5 type-mono-caption glass-input placeholder:text-muted-foreground/50"
+              className="h-7 min-w-0 flex-1 @[28rem]:flex-none w-auto @[28rem]:w-[8.5rem] px-1.5 type-mono-caption glass-input placeholder:text-muted-foreground/50"
               aria-label="Match ID to join"
             />
             <button
               type="submit"
               disabled={joinBusy || (!joinInput.trim() && !activeSession.matchId)}
-              className="btn-glass disabled:opacity-40"
+              className="btn-glass disabled:opacity-40 shrink-0"
             >
               <LogIn className="h-3 w-3" />
-              <span className="hidden sm:inline">Join</span>
+              <span className="hidden @[24rem]:inline">Join</span>
             </button>
           </form>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap sm:justify-end">
-          <button type="button" onClick={onNewMatch} className="btn-glass">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 w-full @[44rem]:w-auto">
+          <button type="button" onClick={onNewMatch} className="btn-glass shrink-0">
             <Plus className="h-3 w-3" />
             <span>{UI.newMatch}</span>
           </button>
-          <button type="button" onClick={onOpenSummary} className="btn-glass">
+          <button type="button" onClick={onOpenSummary} className="btn-glass shrink-0">
             <BarChart2 className="h-3 w-3" />
             <span>{UI.summaryNav}</span>
           </button>
-          <button type="button" onClick={onReset} className="btn-glass-danger-labeled">
+          <button type="button" onClick={onReset} className="btn-glass-danger-labeled shrink-0">
             <Trash2 className="h-3 w-3" />
             <span>Reset</span>
           </button>

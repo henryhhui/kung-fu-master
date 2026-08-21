@@ -3,12 +3,28 @@
  * Column names are the snake_case of MatchSession fields (see supabase/setup-complete.sql).
  */
 
-import type { MatchSession } from "@/features/match/types";
+import type { MatchSession, TimeEvent } from "@/features/match/types";
 import { migrateSession } from "@/features/match/storage";
 import { getSessionRecorderNames } from "@/features/match/recorders";
 import { parseMatchIdFromRowId } from "@/features/match/ids";
 import { createDefaultMatchTimerState } from "@/features/match-timer/matchTimerState";
 import { normalizeLoggingMode } from "@/features/match/loggingMode";
+
+function normalizeTimeEvents(raw: unknown): TimeEvent[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry, index) => {
+    const event = (entry ?? {}) as Record<string, unknown>;
+    const description = String(event.description ?? event.text ?? "").trim();
+    return {
+      id: String(event.id ?? `legacy_${index}`),
+      loggedAt: typeof event.loggedAt === "number" ? event.loggedAt : undefined,
+      matchTime: Number(event.matchTime ?? 0),
+      type: String(event.type ?? "UNKNOWN"),
+      description,
+      points: Number(event.points ?? 0),
+    };
+  });
+}
 
 /** Postgres row for public.match_sessions. */
 export interface MatchSessionRow {
@@ -65,7 +81,7 @@ export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
     university: row.university as string | undefined,
     opponentTeam: (row.opponent_team ?? row.opponentTeam) as string | undefined,
     opponentScore: Number(row.opponent_score ?? row.opponentScore ?? 0),
-    events: (row.events ?? row.match_events ?? []) as MatchSession["events"],
+    events: normalizeTimeEvents(row.events ?? row.match_events ?? []),
     notes: String(row.notes ?? ""),
     totalPoints: Number(row.total_points ?? row.total_score ?? 0),
     tttGrid: (row.ttt_grid ?? row.arena_grid ?? Array(9).fill(null)) as MatchSession["tttGrid"],

@@ -161,6 +161,7 @@ export default function ForestLayoutsPage() {
                       blocks={previewBlocks}
                       court={previewCourt}
                       size="lg"
+                      labelSize="dashboard"
                       showSideLabels
                     />
                   </ForestMapWithR2Zones>

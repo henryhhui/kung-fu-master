@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardList } from "lucide-react";
 import { formatEventLogLabel } from "@/features/match/events/matchEvents";
 import type { TimeEvent } from "@/features/match/types";
+import {
+  validateEventTimeEdit,
+} from "@/features/match/validateEventTimeEdit";
 import { formatEventMatchTime, getEventZone } from "@/lib/timeFormat";
 import { formatMatchTime, parseMatchTimeInput } from "@/lib/timeFormat";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +28,8 @@ interface EventLogProps {
   className?: string;
   autoScroll?: boolean;
   editable?: boolean;
-  onEventTimeChange?: (eventId: string, matchTime: number) => void;
+  /** Return false to reject the edit (caller should also validate). */
+  onEventTimeChange?: (eventId: string, matchTime: number) => boolean | void;
 }
 
 export function EventLog({
@@ -40,7 +44,7 @@ export function EventLog({
   const listRef = useRef<HTMLDivElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTime, setDraftTime] = useState("");
-  const [timeEditInvalid, setTimeEditInvalid] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const ordered = useMemo(
     () =>
       [...events].sort((a, b) => {
@@ -61,19 +65,30 @@ export function EventLog({
   const cancelTimeEdit = () => {
     setEditingId(null);
     setDraftTime("");
-    setTimeEditInvalid(false);
+    setEditError(null);
   };
 
-  /** Save only when MM:SS(.CS) parses to a valid match time; otherwise stay editing. */
+  /** Save only when time parses and stays within match + adjacent-event bounds. */
   const commitTimeEdit = (eventId: string) => {
     const parsed = parseMatchTimeInput(draftTime);
     if (parsed === null) {
-      setTimeEditInvalid(true);
+      setEditError("Rejected");
       return;
     }
+
+    const validated = validateEventTimeEdit(events, eventId, parsed);
+    if (!validated.ok) {
+      setEditError("Rejected");
+      return;
+    }
+
     const original = events.find((event) => event.id === eventId)?.matchTime;
-    if (onEventTimeChange && parsed !== original) {
-      onEventTimeChange(eventId, parsed);
+    if (onEventTimeChange && validated.matchTime !== original) {
+      const accepted = onEventTimeChange(eventId, validated.matchTime);
+      if (accepted === false) {
+        setEditError("Rejected");
+        return;
+      }
     }
     cancelTimeEdit();
   };
@@ -110,7 +125,7 @@ export function EventLog({
                   value={draftTime}
                   onChange={(e) => {
                     setDraftTime(e.target.value);
-                    setTimeEditInvalid(false);
+                    setEditError(null);
                   }}
                   onBlur={() => commitTimeEdit(event.id)}
                   onKeyDown={(e) => {
@@ -124,10 +139,10 @@ export function EventLog({
                     }
                   }}
                   placeholder="MM:SS.CS"
-                  aria-invalid={timeEditInvalid}
-                  title={timeEditInvalid ? "Use MM:SS or MM:SS.CS (0:00–3:00)" : "Match time"}
+                  aria-invalid={Boolean(editError)}
+                  title={editError ?? "Match time"}
                   className={`w-full h-6 px-0.5 type-mono-micro text-right border rounded bg-background ${
-                    timeEditInvalid ? "border-red-500 text-red-700" : "border-border"
+                    editError ? "border-red-500 text-red-700" : "border-border"
                   }`}
                   autoFocus
                 />
@@ -139,12 +154,12 @@ export function EventLog({
                     if (!editable || !onEventTimeChange) return;
                     setEditingId(event.id);
                     setDraftTime(formatMatchTime(event.matchTime));
-                    setTimeEditInvalid(false);
+                    setEditError(null);
                   }}
                   className={`type-mono-caption tabular-nums block leading-tight w-full text-right ${
                     editable ? "text-primary hover:underline cursor-pointer" : "text-muted-foreground cursor-default"
                   }`}
-                  title={editable ? "Edit match time (MM:SS.CS)" : undefined}
+                  title={editable ? "Edit match time" : undefined}
                 >
                   {formatEventMatchTime(event.matchTime, event.type)}
                 </button>
@@ -159,7 +174,7 @@ export function EventLog({
             </div>
 
             <p
-              className={`flex-1 min-w-0 leading-snug text-foreground/90 ${
+              className={`flex-1 min-w-0 leading-snug text-foreground/90 break-words ${
                 compact ? "type-caption" : "type-body"
               }`}
             >

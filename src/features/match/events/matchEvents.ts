@@ -15,8 +15,10 @@ export const MatchEvents = {
   prepComplete: "PREP_COMPLETE",
   staffPickup: (index: number) => `Z1_STAFF_PICKUP_S${index + 1}`,
   staffReturn: (index: number) => `Z1_STAFF_RETURN_S${index + 1}`,
+  staffPickupQuick: "Z1_STAFF_PICKUP_QUICK",
   spearheadPickup: (index: number) => `Z1_SPEAR_PICKUP_SP${index + 1}`,
   spearheadReturn: (index: number) => `Z1_SPEAR_RETURN_SP${index + 1}`,
+  spearheadPickupQuick: "Z1_SPEAR_PICKUP_QUICK",
   weaponAssemble: (staffIndex: number, spearheadIndex: number) =>
     `Z1_WEAPON_ASSEMBLE_S${staffIndex + 1}_SP${spearheadIndex + 1}`,
   r1Collected: (block: number) => `Z2_R1_COLLECTED_B${block + 1}`,
@@ -34,13 +36,19 @@ export const MatchEvents = {
   kfmWin: (winner: CourtSide) => `KFM_WIN_${winner.toUpperCase()}`,
 } as const;
 
-export function describeStaffPickup(index: number, picked: boolean) {
+export function describeStaffPickup(index: number, picked: boolean, quick = false) {
+  if (picked && quick) {
+    return { type: MatchEvents.staffPickupQuick, text: "Zone 1 · Staff collected from rack", points: 0 };
+  }
   return picked
     ? { type: MatchEvents.staffPickup(index), text: `Zone 1 · Staff S${index + 1} collected from rack`, points: 0 }
     : { type: MatchEvents.staffReturn(index), text: `Zone 1 · Staff S${index + 1} returned to rack`, points: 0 };
 }
 
-export function describeSpearheadPickup(index: number, picked: boolean) {
+export function describeSpearheadPickup(index: number, picked: boolean, quick = false) {
+  if (picked && quick) {
+    return { type: MatchEvents.spearheadPickupQuick, text: "Zone 1 · Spearhead collected from rack", points: 0 };
+  }
   return picked
     ? { type: MatchEvents.spearheadPickup(index), text: `Zone 1 · Spearhead SP${index + 1} collected from rack`, points: 0 }
     : { type: MatchEvents.spearheadReturn(index), text: `Zone 1 · Spearhead SP${index + 1} returned to rack`, points: 0 };
@@ -201,6 +209,19 @@ export function isArenaPlaceEvent(type: string) {
   );
 }
 
+/** Parse `Z3_RED_A1` / `Z3_BLUE_B2` → court + cell label. */
+export function parseArenaPlaceEvent(
+  type: string,
+): { court: CourtSide; cellLabel: string } | null {
+  if (!isArenaPlaceEvent(type)) return null;
+  const match = type.match(/^Z3_(RED|BLUE)_([A-C][1-3])$/);
+  if (!match) return null;
+  return {
+    court: match[1].toLowerCase() as CourtSide,
+    cellLabel: match[2],
+  };
+}
+
 export function isOpponentArenaPokeEvent(type: string) {
   return /^Z3_(RED|BLUE)_POKE_(RED|BLUE)_/.test(type);
 }
@@ -228,4 +249,8 @@ export function isPrepCompleteEvent(type: string) {
 
 export function isSpearheadPickupEvent(type: string) {
   return type.startsWith("Z1_SPEAR_PICKUP");
+}
+
+export function isQuickZone1Event(type: string) {
+  return type === MatchEvents.staffPickupQuick || type === MatchEvents.spearheadPickupQuick;
 }

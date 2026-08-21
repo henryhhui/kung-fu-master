@@ -44,8 +44,8 @@ export function getForestBlockHeight(blockNumber: number): 200 | 400 | 600 {
 
 /** Background colour for a forest block — varies by position to mirror the physical field. */
 export function getForestBlockColor(blockNumber: number): string {
-  if ([1, 3, 5, 7, 9, 11].includes(blockNumber)) return "rgb(41, 82, 16)";
-  if ([2, 4, 10, 12].includes(blockNumber)) return "rgb(42, 113, 56)";
+  if ([2, 4, 10, 12].includes(blockNumber)) return "rgb(41, 82, 16)";
+  if ([1, 3, 5, 7, 9, 11].includes(blockNumber)) return "rgb(42, 113, 56)";
   if ([6, 8].includes(blockNumber)) return "rgb(152, 166, 80)";
   return "rgb(42, 113, 56)";
 }

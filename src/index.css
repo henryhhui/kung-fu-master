@@ -441,7 +441,7 @@
   }
 
   .login-intent-btn {
-    @apply flex items-center justify-center gap-1.5 text-[10px] leading-tight tracking-[0.015em] font-sans font-semibold rounded-md transition-colors text-muted-foreground hover:bg-white/70 hover:text-primary;
+    @apply flex items-center justify-center gap-1.5 text-[10px] leading-tight tracking-[0.015em] font-sans font-semibold rounded-md transition-colors text-muted-foreground hover:bg-white/70 hover:text-foreground;
     min-height: clamp(1.85rem, 4dvh, 2.25rem);
   }
 

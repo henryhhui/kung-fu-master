@@ -4,13 +4,13 @@
  * Collaborative model:
  * - Shared `matchId` (e.g. KFM-260611-01) links two recorders.
  * - Red recorder → row id `KFM-260611-01__red`, Blue → `KFM-260611-01__blue`.
- * - Zone 3 arena (by cell index) and timer sync live between browsers.
- * - Spearhead rack is per-court (shared physical rack shown with opponent picks grayed).
+ * - Zone 3 arena + timer/mode sync across courts (dual-row writes; timer via sibling patch).
+ * - Spearhead rack is per-court on a shared physical layout — opponent picks gray out via the other row.
  */
 
 import { createContext, useContext, createElement, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import type { ArenaTeam, CourtSide, ForestBlock, MatchSession, TimeEvent } from "@/features/match/types";
-import { DEFAULT_COURT, MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
+import { DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import { clearTeamPayload, sessionHasTeam, teamSelectPayload } from "@/features/game-rules/teamRoster";
 import {
   createSession,
@@ -22,6 +22,8 @@ import {
   mergeSharedFields,
   mergeSessionFromRemote,
   mergeOpponentSessionFromRemote,
+  mergeArenaGrids,
+  mergeSessionEvents,
   migrateSession,
   pickSharedFields,
   shouldPersistSessionToCloud,
@@ -40,6 +42,7 @@ import { resetMatchTimerState, endMatchClock } from "@/features/match-timer/matc
 import type { LoggingMode } from "@/features/match/loggingMode";
 import { getLoggingModePreference, saveLoggingModePreference } from "@/lib/loggingModePreference";
 import { UI } from "@/lib/uiCopy";
+import { validateEventTimeEdit } from "@/features/match/validateEventTimeEdit";
 
 export type SyncStatus = "offline" | "connecting" | "live";
 
@@ -86,8 +89,19 @@ function useMatchSessionState() {
   const sessionsRef = useRef<MatchSession[]>([]);
   const syncStatusRef = useRef<SyncStatus>(syncStatus);
   const hydrateInFlightRef = useRef(false);
-  /** Debounce rapid zone clicks into fewer Supabase upserts. */
-  const pendingPersistRef = useRef<Map<string, { session: MatchSession; syncShared: boolean; writeSeq: number }>>(new Map());
+  /** Coalesce cloud writes; interactive (zone buttons) flush on the next macrotask. */
+  const pendingPersistRef = useRef<
+    Map<
+      string,
+      {
+        session: MatchSession;
+        syncShared: boolean;
+        writeSeq: number;
+        priority: "interactive" | "normal";
+        persistMode: "full" | "live" | "live-shared";
+      }
+    >
+  >(new Map());
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localWriteSeqRef = useRef(0);
   const latestWriteSeqByIdRef = useRef<Map<string, number>>(new Map());
@@ -131,7 +145,10 @@ function useMatchSessionState() {
   }, [activeSession?.id]);
 
   const persistSessionRemote = useCallback(
-    async (session: MatchSession, options?: { reportError?: boolean }) => {
+    async (
+      session: MatchSession,
+      options?: { reportError?: boolean; mode?: "full" | "live" | "live-shared" | "timer" },
+    ) => {
       if (!isSupabaseEnabled()) {
         return { ok: false as const, message: "Cloud database not configured." };
       }
@@ -140,12 +157,81 @@ function useMatchSessionState() {
         return { ok: true as const };
       }
 
-      const { error } = await supabase
-        .from(SUPABASE_TABLE)
-        .upsert(mapSessionToDbRow(session), { onConflict: "id" });
+      const row = mapSessionToDbRow(session);
+      const mode = options?.mode ?? "full";
+
+      let error: { message: string } | null = null;
+
+      if (mode === "timer") {
+        // Same pattern as the clock feel: tiny patch, not a full-row upsert.
+        const result = await supabase
+          .from(SUPABASE_TABLE)
+          .update({
+            match_timer: row.match_timer,
+            match_finished: row.match_finished,
+            updated_at: row.updated_at,
+          })
+          .eq("id", session.id)
+          .select("id");
+        error = result.error;
+        if (!error && (!result.data || result.data.length === 0)) {
+          const created = await supabase.from(SUPABASE_TABLE).upsert(row, { onConflict: "id" });
+          error = created.error;
+        }
+      } else if (mode === "live") {
+        // Court-local gear / events only — never touch match_timer or ttt_grid here.
+        // (Zone 2 clicks were stomping the timer and disabling Start / host control.)
+        const result = await supabase
+          .from(SUPABASE_TABLE)
+          .update({
+            staff_states: row.staff_states,
+            spearhead_states: row.spearhead_states,
+            forest_blocks: row.forest_blocks,
+            events: row.events,
+            total_points: row.total_points,
+            notes: row.notes,
+            opponent_score: row.opponent_score,
+            updated_at: row.updated_at,
+          })
+          .eq("id", session.id)
+          .select("id");
+        error = result.error;
+        if (!error && (!result.data || result.data.length === 0)) {
+          const created = await supabase.from(SUPABASE_TABLE).upsert(row, { onConflict: "id" });
+          error = created.error;
+        }
+      } else if (mode === "live-shared") {
+        // Arena / finish — includes shared board fields but still skips match_timer
+        // (timer has its own immediate patch path).
+        const result = await supabase
+          .from(SUPABASE_TABLE)
+          .update({
+            staff_states: row.staff_states,
+            spearhead_states: row.spearhead_states,
+            forest_blocks: row.forest_blocks,
+            events: row.events,
+            total_points: row.total_points,
+            ttt_grid: row.ttt_grid,
+            match_finished: row.match_finished,
+            notes: row.notes,
+            mode: row.mode,
+            opponent_score: row.opponent_score,
+            updated_at: row.updated_at,
+          })
+          .eq("id", session.id)
+          .select("id");
+        error = result.error;
+        if (!error && (!result.data || result.data.length === 0)) {
+          const created = await supabase.from(SUPABASE_TABLE).upsert(row, { onConflict: "id" });
+          error = created.error;
+        }
+      } else {
+        const result = await supabase.from(SUPABASE_TABLE).upsert(row, { onConflict: "id" });
+        error = result.error;
+      }
 
       if (error) {
-        console.error("Supabase upsert failed:", error.message, session.id);
+        console.error("Supabase persist failed:", error.message, session.id);
         if (options?.reportError) {
           setSyncHint(error.message);
         }
@@ -169,10 +255,12 @@ function useMatchSessionState() {
     if (!shouldPersistSessionToCloud(sibling, sessionsRef.current)) return;
 
     const siblingId = buildRecorderRowId(session.matchId, oppositeCourt(session.court));
+    // Do NOT patch ttt_grid here — a stale writer grid was overwriting the other court's
+    // placements on every timer tick / mode sync. Arena stays in sync via dual-row writes.
     const sharedPatch = {
-      ttt_grid: session.tttGrid,
       match_finished: session.matchFinished,
       match_timer: session.matchTimer,
+      mode: session.mode,
       opponent_score: session.totalPoints,
       updated_at: new Date().toISOString(),
     };
@@ -190,8 +278,28 @@ function useMatchSessionState() {
     }
     const pending = Array.from(pendingPersistRef.current.values());
     pendingPersistRef.current.clear();
-    for (const { session, syncShared, writeSeq } of pending) {
-      void persistSessionRemote(session).then((result) => {
+    for (const { session, syncShared, writeSeq, persistMode } of pending) {
+      const latest = sessionsRef.current.find((entry) => entry.id === session.id) ?? session;
+      const events = mergeSessionEvents(session.events, latest.events);
+      const eventsChanged = events.length !== latest.events.length;
+      const toPersist = eventsChanged
+        ? migrateSession({
+            ...latest,
+            events,
+            totalPoints: sumEventPoints(events),
+          })
+        : latest;
+
+      if (eventsChanged) {
+        sessionsRef.current = upsertSessionsList(sessionsRef.current, toPersist);
+        setSessions(sessionsRef.current);
+        if (activeSessionRef.current?.id === toPersist.id) {
+          activeSessionRef.current = toPersist;
+          setActiveSession(toPersist);
+        }
+      }
+
+      void persistSessionRemote(toPersist, { mode: persistMode }).then((result) => {
         if (result.ok) {
           const acked = ackedWriteSeqByIdRef.current.get(session.id) ?? 0;
           if (writeSeq >= acked) {
@@ -199,23 +307,49 @@ function useMatchSessionState() {
           }
         }
       });
-      if (syncShared) void syncSharedFieldsToSibling(session);
+      if (syncShared) void syncSharedFieldsToSibling(toPersist);
     }
   }, [persistSessionRemote, syncSharedFieldsToSibling]);
 
   const schedulePersist = useCallback(
-    (session: MatchSession, syncShared: boolean, writeSeq: number) => {
+    (
+      session: MatchSession,
+      syncShared: boolean,
+      writeSeq: number,
+      options?: {
+        priority?: "interactive" | "normal";
+        persistMode?: "full" | "live" | "live-shared";
+      },
+    ) => {
+      const priority = options?.priority ?? "normal";
+      const persistMode =
+        options?.persistMode ??
+        (priority === "interactive" ? "live" : "full");
       const previous = pendingPersistRef.current.get(session.id);
+      const nextPriority =
+        previous?.priority === "interactive" || priority === "interactive"
+          ? "interactive"
+          : "normal";
+      const modeRank = (mode: "full" | "live" | "live-shared") =>
+        mode === "full" ? 2 : mode === "live-shared" ? 1 : 0;
+      const nextPersistMode =
+        previous && modeRank(previous.persistMode) >= modeRank(persistMode)
+          ? previous.persistMode
+          : persistMode;
       pendingPersistRef.current.set(session.id, {
         session,
         syncShared: Boolean(previous?.syncShared) || syncShared,
         writeSeq: Math.max(previous?.writeSeq ?? 0, writeSeq),
+        priority: nextPriority,
+        persistMode: nextPersistMode,
       });
       if (persistTimerRef.current != null) clearTimeout(persistTimerRef.current);
+      // Interactive (zone buttons): flush ASAP. Normal (notes/team): short coalesce.
+      const delayMs = nextPriority === "interactive" ? 0 : 40;
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null;
         flushPendingPersists();
-      }, 80);
+      }, delayMs);
     },
     [flushPendingPersists],
   );
@@ -276,10 +410,13 @@ function useMatchSessionState() {
             const latestWrite = latestWriteSeqByIdRef.current.get(incoming.id) ?? 0;
             const ackedWrite = ackedWriteSeqByIdRef.current.get(incoming.id) ?? 0;
             const hasUnackedLocalWrites = latestWrite > ackedWrite;
+            const preferLocalShared =
+              hasUnackedLocalWrites || pendingPersistRef.current.has(incoming.id);
             const mergedIncoming = existing
               ? incoming.id === controlledId
                 ? mergeSessionFromRemote(existing, incoming, {
-                    preferLocalShared: hasUnackedLocalWrites || pendingPersistRef.current.has(incoming.id),
+                    preferLocalShared,
+                    preferLocalCourtGear: preferLocalShared,
                   })
                 : mergeOpponentSessionFromRemote(existing, incoming)
               : incoming;
@@ -306,6 +443,7 @@ function useMatchSessionState() {
               const sharedFromOpponent = pickSharedFields(mergedIncoming);
               const merged = mergeSharedFields(current, {
                 ...sharedFromOpponent,
+                mode: preferLocalShared ? current.mode : sharedFromOpponent.mode,
                 tttGrid: preferLocalShared
                   ? current.tttGrid.map((cell, index) => {
                       const remoteCell = mergedIncoming.tttGrid[index] ?? null;
@@ -353,23 +491,40 @@ function useMatchSessionState() {
    * - optionally mirrors shared fields to sibling court row
    */
   const updateActiveSession = useCallback(
-    (updated: MatchSession, options?: { syncShared?: boolean }) => {
+    (
+      updated: MatchSession,
+      options?: {
+        syncShared?: boolean;
+        priority?: "interactive" | "normal";
+        persistMode?: "full" | "live" | "live-shared" | "timer";
+      },
+    ) => {
       const writeSeq = ++localWriteSeqRef.current;
       latestWriteSeqByIdRef.current.set(updated.id, writeSeq);
 
-      const nextSessions = upsertSessionsList(sessionsRef.current, updated);
+      // Same-court peers: union events/gear with anything realtime already merged in,
+      // otherwise a fast local click replaces the row and drops the other recorder's log.
+      const existing = sessionsRef.current.find((entry) => entry.id === updated.id);
+      const nextSession = existing
+        ? mergeSessionFromRemote(updated, existing, {
+            preferLocalShared: true,
+            preferLocalCourtGear: true,
+          })
+        : updated;
+
+      const nextSessions = upsertSessionsList(sessionsRef.current, nextSession);
       // Keep ref in sync immediately so back-to-back updates don't overwrite each other.
       sessionsRef.current = nextSessions;
       setSessions(nextSessions);
 
       const viewing = activeSessionRef.current;
-      if (!viewing || viewing.id === updated.id) {
-        activeSessionRef.current = updated;
-        setActiveSession(updated);
-      } else if (viewing.matchId === updated.matchId) {
+      if (!viewing || viewing.id === nextSession.id) {
+        activeSessionRef.current = nextSession;
+        setActiveSession(nextSession);
+      } else if (viewing.matchId === nextSession.matchId) {
         // Viewing the other court — refresh shared fields without changing view.
-        const sibling = updated.id !== viewing.id ? updated : getSiblingSession(nextSessions, viewing);
-        const merged = mergeSharedFields(viewing, pickSharedFields(updated));
+        const sibling = nextSession.id !== viewing.id ? nextSession : getSiblingSession(nextSessions, viewing);
+        const merged = mergeSharedFields(viewing, pickSharedFields(nextSession));
         const red = nextSessions.find((entry) => entry.matchId === viewing.matchId && entry.court === "red");
         const blue = nextSessions.find((entry) => entry.matchId === viewing.matchId && entry.court === "blue");
         const withShared = {
@@ -383,12 +538,33 @@ function useMatchSessionState() {
       }
 
       if (isSupabaseEnabled()) {
-        schedulePersist(updated, options?.syncShared !== false, writeSeq);
+        const priority = options?.priority ?? "normal";
+        // Timer uses a dedicated immediate patch (matches the snappy clock feel).
+        if (options?.persistMode === "timer") {
+          void persistSessionRemote(nextSession, { mode: "timer" }).then((result) => {
+            if (result.ok) {
+              const acked = ackedWriteSeqByIdRef.current.get(nextSession.id) ?? 0;
+              if (writeSeq >= acked) {
+                ackedWriteSeqByIdRef.current.set(nextSession.id, writeSeq);
+              }
+            }
+          });
+          if (options?.syncShared !== false) {
+            void syncSharedFieldsToSibling(nextSession);
+          }
+        } else {
+          const persistMode =
+            options?.persistMode ?? (priority === "interactive" ? "live" : "full");
+          schedulePersist(nextSession, options?.syncShared !== false, writeSeq, {
+            priority,
+            persistMode,
+          });
+        }
       } else {
-        ackedWriteSeqByIdRef.current.set(updated.id, writeSeq);
+        ackedWriteSeqByIdRef.current.set(nextSession.id, writeSeq);
       }
     },
-    [schedulePersist],
+    [schedulePersist, persistSessionRemote, syncSharedFieldsToSibling],
   );
 
   /** Host: create a new match on the chosen court (generates match id if omitted). */
@@ -668,11 +844,14 @@ function useMatchSessionState() {
       }));
       const pointsDelta = events.reduce((sum, event) => sum + event.points, 0);
 
-      updateActiveSession({
-        ...current,
-        events: [...current.events, ...newEvents],
-        totalPoints: current.totalPoints + pointsDelta,
-      });
+      updateActiveSession(
+        {
+          ...current,
+          events: [...current.events, ...newEvents],
+          totalPoints: current.totalPoints + pointsDelta,
+        },
+        { syncShared: false, priority: "interactive" },
+      );
     },
     [updateActiveSession],
   );
@@ -701,17 +880,40 @@ function useMatchSessionState() {
         totalPoints += logEvents.reduce((sum, event) => sum + event.points, 0);
       }
 
-      updateActiveSession({
+      const next: MatchSession = {
         ...current,
         ...patch,
         events,
         totalPoints,
+      };
+
+      const touchesShared =
+        patch.tttGrid !== undefined ||
+        patch.matchFinished !== undefined ||
+        patch.matchTimer !== undefined ||
+        patch.mode !== undefined;
+
+      updateActiveSession(next, {
+        syncShared: touchesShared,
+        priority: "interactive",
+        persistMode: touchesShared ? "live-shared" : "live",
       });
 
-      if (patch.tttGrid) {
+      // Mirror shared arena/timer/mode onto the sibling court row (both devices + cloud).
+      if (touchesShared) {
         const sibling = getSiblingSession(sessionsRef.current, current);
         if (sibling) {
-          updateActiveSession({ ...sibling, tttGrid: patch.tttGrid }, { syncShared: false });
+          const shared = pickSharedFields(next);
+          updateActiveSession(
+            {
+              ...mergeSharedFields(sibling, {
+                ...shared,
+                // Prefer this writer's cells on conflict; still fill empties from sibling.
+                tttGrid: mergeArenaGrids(shared.tttGrid, sibling.tttGrid, true),
+              }),
+            },
+            { syncShared: false, priority: "interactive", persistMode: "live-shared" },
+          );
         }
       }
 
@@ -731,7 +933,7 @@ function useMatchSessionState() {
               events: [...sibling.events, ...siblingEvents],
               totalPoints: sibling.totalPoints + pointsDelta,
             },
-            { syncShared: false },
+            { syncShared: false, priority: "interactive", persistMode: "live" },
           );
         }
       }
@@ -811,7 +1013,10 @@ function useMatchSessionState() {
       if (!current) return;
       const blocks = [...current.forestBlocks];
       blocks[index] = { ...blocks[index], ...changes };
-      updateActiveSession({ ...current, forestBlocks: blocks });
+      updateActiveSession(
+        { ...current, forestBlocks: blocks },
+        { syncShared: false, priority: "interactive", persistMode: "live" },
+      );
     },
     [updateActiveSession],
   );
@@ -839,7 +1044,7 @@ function useMatchSessionState() {
         matchFinished: true,
         matchTimer: endMatchClock(current.matchTimer),
       },
-      { syncShared: true },
+      { syncShared: true, priority: "interactive" },
     );
   }, [updateActiveSession]);
 
@@ -847,7 +1052,10 @@ function useMatchSessionState() {
     (matchTimer: MatchTimerState, syncShared = true) => {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
       if (!current) return;
-      updateActiveSession({ ...current, matchTimer }, { syncShared });
+      updateActiveSession(
+        { ...current, matchTimer },
+        { syncShared, priority: "interactive", persistMode: "timer" },
+      );
     },
     [updateActiveSession],
   );
@@ -1033,7 +1241,6 @@ function useMatchSessionState() {
     (sessionId: string, teamValue: string) => {
       const current = sessionsRef.current.find((entry) => entry.id === sessionId);
       if (!current) return;
-      if (!(current.matchTimer?.isPrepPhase ?? true) || current.matchFinished) return;
 
       const payload = teamValue ? teamSelectPayload(teamValue) : clearTeamPayload();
       if (teamValue) {
@@ -1048,14 +1255,16 @@ function useMatchSessionState() {
   );
 
   const updateSessionEventTime = useCallback(
-    (sessionId: string, eventId: string, matchTime: number) => {
-      if (!Number.isFinite(matchTime) || matchTime < 0 || matchTime > MATCH_DURATION_SECONDS) return;
+    (sessionId: string, eventId: string, matchTime: number): boolean => {
       const current = sessionsRef.current.find((entry) => entry.id === sessionId);
-      if (!current) return;
+      if (!current) return false;
+      const validated = validateEventTimeEdit(current.events, eventId, matchTime);
+      if (!validated.ok) return false;
       const events = current.events.map((event) =>
-        event.id === eventId ? { ...event, matchTime } : event,
+        event.id === eventId ? { ...event, matchTime: validated.matchTime } : event,
       );
       patchSessionById(sessionId, { events });
+      return true;
     },
     [patchSessionById],
   );
