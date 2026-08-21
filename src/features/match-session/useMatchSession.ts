@@ -22,7 +22,7 @@ import {
   mergeSharedFields,
   mergeSessionFromRemote,
   mergeOpponentSessionFromRemote,
-  mergeArenaGrids,
+  applyArenaWriterChanges,
   mergeSessionEvents,
   migrateSession,
   pickSharedFields,
@@ -910,12 +910,15 @@ function useMatchSessionState() {
         const sibling = getSiblingSession(sessionsRef.current, current);
         if (sibling) {
           const shared = pickSharedFields(next);
+          const tttGrid =
+            patch.tttGrid !== undefined
+              ? applyArenaWriterChanges(sibling.tttGrid, current.tttGrid, next.tttGrid)
+              : (shared.tttGrid ?? sibling.tttGrid);
           updateActiveSession(
             {
               ...mergeSharedFields(sibling, {
                 ...shared,
-                // Prefer this writer's cells on conflict; still fill empties from sibling.
-                tttGrid: mergeArenaGrids(shared.tttGrid, sibling.tttGrid, true),
+                tttGrid,
               }),
             },
             { syncShared: false, priority: "interactive", persistMode: "live-shared" },

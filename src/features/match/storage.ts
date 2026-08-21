@@ -182,9 +182,15 @@ function mergeArenaGrid(
   return local.map((localCell, index) => {
     const remoteCell = remote[index] ?? null;
     if (localCell === remoteCell) return localCell;
+    if (preferLocalOnConflict) {
+      // Local/writer wins on every conflict, including intentional null clears (pokes).
+      // Filling nulls from remote here was re-applying opponent KFS after a poke.
+      return localCell;
+    }
+    // Soft union for display: fill empties from either side.
     if (localCell == null) return remoteCell;
     if (remoteCell == null) return localCell;
-    return preferLocalOnConflict ? localCell : remoteCell;
+    return remoteCell;
   }) as ArenaTeam[];
 }
 
@@ -197,6 +203,24 @@ export function mergeArenaGrids(
   const localGrid = normalizeArenaGrid(local);
   const remoteGrid = normalizeArenaGrid(remote);
   return mergeArenaGrid(localGrid, remoteGrid, preferLocalOnConflict);
+}
+
+/**
+ * Apply only the cells the writer changed (prev → next) onto the sibling grid.
+ * Preserves the sibling’s other cells, and keeps intentional clears (pokes) instead of
+ * re-filling them from a stale sibling occupancy.
+ */
+export function applyArenaWriterChanges(
+  siblingGrid: ArenaTeam[] | undefined,
+  previousWriterGrid: ArenaTeam[] | undefined,
+  nextWriterGrid: ArenaTeam[] | undefined,
+): ArenaTeam[] {
+  const sibling = normalizeArenaGrid(siblingGrid);
+  const previous = normalizeArenaGrid(previousWriterGrid);
+  const next = normalizeArenaGrid(nextWriterGrid);
+  return sibling.map((cell, index) =>
+    next[index] !== previous[index] ? next[index] : cell,
+  ) as ArenaTeam[];
 }
 
 function mergeBooleanRack(

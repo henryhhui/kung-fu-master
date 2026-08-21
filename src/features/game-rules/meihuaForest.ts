@@ -107,9 +107,9 @@ export function getKfsBadgeClass(court: CourtSide, kind: "r1" | "r2" | "fake"): 
 
 /**
  * Cycle to the next valid scroll type for a forest block during setup.
- * Order: empty → R1 → R2 → Fake → R1… (wraps). Skips types blocked by
- * placement rules or quotas; this block’s current type counts as freeable
- * so Fake can return to R1 when a slot is available.
+ * Order: empty → R1 → R2 → Fake → empty → … Skips types blocked by placement
+ * rules or quotas; this block’s current type counts as freeable so a full board
+ * can still be edited (clear a block, then place again) until match start.
  */
 export function cycleForestScrollType(
   current: ScrollType,
@@ -130,11 +130,15 @@ export function cycleForestScrollType(
   if (r2Others < 4) placeable.push("r2");
   if (!isEntrance && fakeOthers < 1) placeable.push("fake");
 
+  // Nothing else can be placed on this cell (quotas taken elsewhere) — clear if set.
   if (placeable.length === 0) return null;
+
   if (current === null) return placeable[0];
 
   const idx = placeable.indexOf(current);
   if (idx === -1) return placeable[0];
 
-  return placeable[(idx + 1) % placeable.length];
+  // Advance R1 → R2 → Fake, then clear so a full forest stays editable in setup.
+  if (idx < placeable.length - 1) return placeable[idx + 1];
+  return null;
 }

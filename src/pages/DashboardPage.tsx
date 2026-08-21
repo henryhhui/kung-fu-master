@@ -238,10 +238,11 @@ export default function DashboardPage() {
   const scoringForestBlocks = controlledSession?.forestBlocks ?? forestBlocks;
 
   // Zone 3 is shared — union both court rows so a lagging row still shows the other's placements.
+  // Prefer the controlled row when present so our pokes/clears are not refilled from a stale sibling.
   const arenaGrid = mergeArenaGrids(
-    activeSession?.tttGrid,
+    (controlledSession ?? activeSession)?.tttGrid,
     opponentCourtSession?.tttGrid,
-    true,
+    Boolean(controlledSession),
   );
   const kfmWinner = detectKungFuMasterWin(arenaGrid);
   const r1ArenaPlacedCount = arenaGrid.filter((team, index) => team === controlCourt && ARENA_CELLS[index].row === 1).length;
@@ -484,7 +485,6 @@ export default function DashboardPage() {
       // held staff are assembly-locked (weapon quota already gates how many pokes you get).
       const staffIndex = pickStaffForOpponentPoke(staffStates, lockedStaff);
       const victimCourt = currentOccupant;
-      const victimSession = victimCourt === "red" ? redSessionRaw : blueSessionRaw;
       const newGrid = [...arenaGrid] as ArenaTeam[];
       newGrid[cellIndex] = null;
       const newStaff = [...staffStates];
@@ -492,16 +492,15 @@ export default function DashboardPage() {
       const pokeEvent = describeOpponentArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
       const victimEvent = describeVictimArenaPoke(controlCourt, victimCourt, cell.label, cell.points);
 
+      // Always mirror the victim log onto the sibling court row when paired (blue ↔ red).
       applyWritablePatch(
         { tttGrid: newGrid, ...(staffIndex >= 0 ? { staffStates: newStaff } : {}) },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
-        victimSession
-          ? {
-              siblingLogEvents: [
-                { matchTime, type: victimEvent.type, description: victimEvent.text, points: victimEvent.points },
-              ],
-            }
-          : undefined,
+        {
+          siblingLogEvents: [
+            { matchTime, type: victimEvent.type, description: victimEvent.text, points: victimEvent.points },
+          ],
+        },
       );
     }
   };
