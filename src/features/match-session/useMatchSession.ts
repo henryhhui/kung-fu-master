@@ -454,9 +454,15 @@ function useMatchSessionState() {
                     }) as MatchSession["tttGrid"]
                   : sharedFromOpponent.tttGrid,
               });
-              const matchTimer = resolveMatchTimerHost(red, blue, merged.matchTimer);
+              const finished = merged.matchFinished || current.matchFinished;
+              const matchTimer = resolveMatchTimerHost(
+                red,
+                blue,
+                finished ? endMatchClock(merged.matchTimer) : merged.matchTimer,
+              );
               const withOpponent = {
                 ...merged,
+                matchFinished: finished,
                 matchTimer,
                 opponentScore: mergedIncoming.totalPoints,
                 opponentTeam: mergedIncoming.team ?? mergedIncoming.university ?? merged.opponentTeam,
@@ -1038,20 +1044,34 @@ function useMatchSessionState() {
   const finishMatch = useCallback(() => {
     const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
     if (!current || current.matchFinished) return;
+    const stoppedTimer = endMatchClock(current.matchTimer);
     updateActiveSession(
       {
         ...current,
         matchFinished: true,
-        matchTimer: endMatchClock(current.matchTimer),
+        matchTimer: stoppedTimer,
       },
       { syncShared: true, priority: "interactive" },
     );
+
+    // Keep the sibling court row stopped locally too (cloud mirror is async).
+    const sibling = getSiblingSession(sessionsRef.current, current);
+    if (sibling && !sibling.matchFinished) {
+      updateActiveSession(
+        {
+          ...sibling,
+          matchFinished: true,
+          matchTimer: endMatchClock(sibling.matchTimer),
+        },
+        { syncShared: false, priority: "interactive", persistMode: "live-shared" },
+      );
+    }
   }, [updateActiveSession]);
 
   const updateMatchTimer = useCallback(
     (matchTimer: MatchTimerState, syncShared = true) => {
       const current = resolveWritableSession(sessionsRef.current, activeSessionRef.current);
-      if (!current) return;
+      if (!current || current.matchFinished) return;
       updateActiveSession(
         { ...current, matchTimer },
         { syncShared, priority: "interactive", persistMode: "timer" },

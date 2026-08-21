@@ -8,7 +8,8 @@ import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
 import { getSessionRecorderNames, normalizeRecorderNames } from "@/features/match/recorders";
 import type { ArenaTeam, CourtSide, ForestBlock, LoggingMode, MatchSession, TimeEvent } from "@/features/match/types";
-import { createDefaultMatchTimerState, isMatchClockStarted, migrateMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { createDefaultMatchTimerState, endMatchClock, isMatchClockStarted, migrateMatchTimerState } from "@/features/match-timer/matchTimerState";
+import { isPrepCompleteEvent } from "@/features/match/events/matchEvents";
 import { DEFAULT_LOGGING_MODE, normalizeLoggingMode } from "@/features/match/loggingMode";
 import { UI } from "@/lib/uiCopy";
 
@@ -116,11 +117,14 @@ export function pickSharedFields(session: MatchSession): SharedMatchFields {
 }
 
 export function mergeSharedFields(session: MatchSession, shared: Partial<SharedMatchFields>): MatchSession {
+  const matchFinished = Boolean(shared.matchFinished ?? session.matchFinished);
+  const rawTimer = shared.matchTimer ?? session.matchTimer;
   return migrateSession({
     ...session,
     tttGrid: shared.tttGrid ?? session.tttGrid,
-    matchFinished: shared.matchFinished ?? session.matchFinished,
-    matchTimer: shared.matchTimer ?? session.matchTimer,
+    matchFinished,
+    // Finished matches must keep a stopped clock — stale sibling/timer patches can still be running.
+    matchTimer: matchFinished ? endMatchClock(rawTimer) : rawTimer,
     mode: shared.mode ?? session.mode,
   });
 }
@@ -334,16 +338,26 @@ export function mergeSessionFromRemote(
   const events = mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
   const mergedRecorders = normalizeRecorderNames(local.recorders, remote.recorders);
+  const matchFinished = remote.matchFinished || local.matchFinished;
+  const rawTimer = preferLocalShared ? local.matchTimer : (shared.matchTimer ?? local.matchTimer);
 
   const derivedStaff = deriveStaffStatesFromEvents(events);
   const derivedSpearheads = deriveSpearheadStatesFromEvents(events);
 
   return migrateSession({
-    ...mergeSharedFields(local, shared),
+    ...mergeSharedFields(local, {
+      ...shared,
+      matchFinished,
+      matchTimer: matchFinished ? endMatchClock(rawTimer) : rawTimer,
+    }),
     tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid, preferLocalShared),
     // Keep local clock while we have in-flight writes — remote timer echoes from gear
     // patches used to reset prep/host and disable Start Match.
-    matchTimer: preferLocalShared ? local.matchTimer : (shared.matchTimer ?? local.matchTimer),
+    matchTimer: matchFinished
+      ? endMatchClock(rawTimer)
+      : preferLocalShared
+        ? local.matchTimer
+        : (shared.matchTimer ?? local.matchTimer),
     events,
     totalPoints: sumEventPoints(events),
     staffStates:
@@ -372,7 +386,7 @@ export function mergeSessionFromRemote(
     opponentTeam: remote.opponentTeam ?? local.opponentTeam,
     opponentScore: remote.opponentScore ?? local.opponentScore,
     recorders: mergedRecorders,
-    matchFinished: remote.matchFinished || local.matchFinished,
+    matchFinished,
     mode: preferLocalShared
       ? normalizeLoggingMode(local.mode ?? remote.mode)
       : normalizeLoggingMode(remote.mode ?? local.mode),
@@ -383,11 +397,13 @@ export function mergeSessionFromRemote(
  * Merge the opponent court row from realtime — per-court gear (spearheads, staff, forest) is authoritative on their row.
  */
 export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: MatchSession): MatchSession {
+  const matchFinished = remote.matchFinished || _local.matchFinished;
   return migrateSession({
     ...remote,
     tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid, false),
     recorders: getSessionRecorderNames(remote),
-    matchFinished: remote.matchFinished || _local.matchFinished,
+    matchFinished,
+    matchTimer: matchFinished ? endMatchClock(remote.matchTimer) : remote.matchTimer,
   });
 }
 
@@ -476,10 +492,13 @@ export function getLateJoinBlockReason(
 }
 
 /**
- * A session appears in history once the 3-minute match clock has started.
- * Draft/setup sessions stay saved to cloud (for match ID pairing) but remain hidden.
+ * A session appears in history once this court has a team (or real gameplay) and
+ * the 3-minute match clock has started / finished.
+ * Empty TBD sibling drafts stay hidden even when the shared timer is mirrored from the other court.
  */
 export function isTouchedSession(session: MatchSession): boolean {
+  const hasGameplay = session.events.some((event) => !isPrepCompleteEvent(event.type));
+  if (!sessionHasTeam(session) && !hasGameplay) return false;
   if (session.matchFinished) return true;
   return isMatchClockStarted(session.matchTimer, session.court);
 }

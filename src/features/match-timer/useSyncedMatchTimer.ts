@@ -55,28 +55,35 @@ export function useSyncedMatchTimer({
   const sharedRunning = timerState?.shared?.isRunning ?? false;
 
   useEffect(() => {
-    const running = isPrepRunning || isGoCountdownRunning || (!timerState?.isPrepPhase && sharedRunning);
+    const running =
+      !matchFinished &&
+      (isPrepRunning || isGoCountdownRunning || (!timerState?.isPrepPhase && sharedRunning));
     if (!running) return;
 
     const interval = window.setInterval(() => setTick((value) => value + 1), 250);
     return () => clearInterval(interval);
-  }, [timerState, isPrepRunning, isGoCountdownRunning, sharedRunning]);
+  }, [timerState, isPrepRunning, isGoCountdownRunning, sharedRunning, matchFinished]);
 
   const publish = useCallback(
     (next: MatchTimerState, syncShared = timerSynced) => {
+      if (matchFinished) return;
       onTimerChange(next, syncShared);
     },
-    [onTimerChange, timerSynced],
+    [onTimerChange, timerSynced, matchFinished],
   );
 
   const prepSecondsLeft = timerState ? computePrepRemaining(timerState) : 60;
   const goSecondsLeft = timerState ? computeGoCountdownRemaining(timerState) : GO_COUNTDOWN_SECONDS;
   const sharedSlice = timerState?.shared ?? null;
-  const remainingSeconds = sharedSlice ? computeSliceRemaining(sharedSlice) : MATCH_DURATION_SECONDS;
+  const remainingSeconds = sharedSlice
+    ? matchFinished
+      ? sharedSlice.remainingSeconds
+      : computeSliceRemaining(sharedSlice)
+    : MATCH_DURATION_SECONDS;
   const elapsedSeconds = Math.max(0, Math.floor(MATCH_DURATION_SECONDS - remainingSeconds));
   const isPrepPhase = timerState?.isPrepPhase ?? true;
-  const isRunning = sharedSlice?.isRunning ?? false;
-  const isFinished = sharedSlice?.isFinished ?? false;
+  const isRunning = matchFinished ? false : (sharedSlice?.isRunning ?? false);
+  const isFinished = matchFinished ? true : (sharedSlice?.isFinished ?? false);
 
   const startPrepTimer = useCallback(() => {
     if (!timerState || !canControl) return;
