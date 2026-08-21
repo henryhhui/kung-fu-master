@@ -2,7 +2,7 @@
  * Meihua Forest (Zone 2) helpers — block geometry, colours, and scroll cycling.
  *
  * The forest is a 3×4 grid (12 blocks). During opponent KFS setup (1-minute setup),
- * recorders tap blocks to cycle assignments: 3× R1 KFS, 4× R2 KFS, 1× Fake KFS.
+ * recorders tap blocks to cycle: R1 → R2 → Fake → blank → R1… (3× R1, 4× R2, 1× Fake).
  */
 
 import type { CourtSide, ScrollType } from "@/features/match/types";
@@ -106,10 +106,10 @@ export function getKfsBadgeClass(court: CourtSide, kind: "r1" | "r2" | "fake"): 
 }
 
 /**
- * Cycle to the next valid scroll type for a forest block during setup.
- * Order: empty → R1 → R2 → Fake → empty → … Skips types blocked by placement
- * rules or quotas; this block’s current type counts as freeable so a full board
- * can still be edited (clear a block, then place again) until match start.
+ * Cycle forest block KFS on click during setup:
+ * R1 → R2 → F → blank → R1 → …
+ * Skips types blocked by placement rules or match quotas; this block’s current
+ * type counts as freeable so a full board can still be cleared and re-placed.
  */
 export function cycleForestScrollType(
   current: ScrollType,
@@ -125,20 +125,13 @@ export function cycleForestScrollType(
   const r2Others = current === "r2" ? Math.max(0, r2Count - 1) : r2Count;
   const fakeOthers = current === "fake" ? Math.max(0, fakeCount - 1) : fakeCount;
 
-  const placeable: Array<"r1" | "r2" | "fake"> = [];
-  if (!isInterior && r1Others < 3) placeable.push("r1");
-  if (r2Others < 4) placeable.push("r2");
-  if (!isEntrance && fakeOthers < 1) placeable.push("fake");
+  const ring: ScrollType[] = [];
+  if (!isInterior && r1Others < 3) ring.push("r1");
+  if (r2Others < 4) ring.push("r2");
+  if (!isEntrance && fakeOthers < 1) ring.push("fake");
+  ring.push(null); // blank — always available so the loop can continue
 
-  // Nothing else can be placed on this cell (quotas taken elsewhere) — clear if set.
-  if (placeable.length === 0) return null;
-
-  if (current === null) return placeable[0];
-
-  const idx = placeable.indexOf(current);
-  if (idx === -1) return placeable[0];
-
-  // Advance R1 → R2 → Fake, then clear so a full forest stays editable in setup.
-  if (idx < placeable.length - 1) return placeable[idx + 1];
-  return null;
+  const idx = ring.indexOf(current);
+  if (idx === -1) return ring[0] ?? null;
+  return ring[(idx + 1) % ring.length] ?? null;
 }
