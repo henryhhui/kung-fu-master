@@ -309,9 +309,17 @@ function mergeForestBlocks(
     const remoteBlock = remoteBlocks[index] ?? localBlock;
     let kfsType = localBlock.kfsType;
     if (localBlock.kfsType !== remoteBlock.kfsType) {
-      if (localBlock.kfsType == null) kfsType = remoteBlock.kfsType;
-      else if (remoteBlock.kfsType == null) kfsType = localBlock.kfsType;
-      else kfsType = preferLocalOnConflict ? localBlock.kfsType : remoteBlock.kfsType;
+      if (preferLocalOnConflict) {
+        // Local/writer wins including intentional blank clears (R1→R2→F→blank loop).
+        // Filling null from remote was restoring Fake and making further taps look stuck.
+        kfsType = localBlock.kfsType;
+      } else if (localBlock.kfsType == null) {
+        kfsType = remoteBlock.kfsType;
+      } else if (remoteBlock.kfsType == null) {
+        kfsType = localBlock.kfsType;
+      } else {
+        kfsType = remoteBlock.kfsType;
+      }
     }
     const collected = preferLocalOnConflict
       ? localBlock.collected

@@ -2,7 +2,9 @@
  * Meihua Forest (Zone 2) helpers — block geometry, colours, and scroll cycling.
  *
  * The forest is a 3×4 grid (12 blocks). During opponent KFS setup (1-minute setup),
- * recorders tap blocks to cycle: R1 → R2 → Fake → blank → R1… (3× R1, 4× R2, 1× Fake).
+ * recorders place 8 KFS per ABU Robocon 2026 §3.3.3–3.3.5 / §4.1:
+ * 3× R1 (pathway), 4× R2 (any vacant), 1× Fake (not entrance 1–3).
+ * Tap cycle: R1 → R2 → F → blank → R1… (illegal options skipped).
  */
 
 import type { CourtSide, ScrollType } from "@/features/match/types";
@@ -24,16 +26,31 @@ export function getForestBlockRenderOrder(court: CourtSide): number[] {
   return rows.flatMap((row) => columns.map((col) => row * 3 + col));
 }
 
-/** Interior blocks (0-indexed) where R1 scrolls cannot be placed per game rules. */
+/** Interior blocks (0-indexed) where R1 scrolls cannot be placed — rulebook blocks 5 & 8. */
 export const INTERIOR_BLOCK_INDICES = new Set([4, 7]);
 
-/** Entrance blocks where fake scrolls cannot be placed (blocks 1–3). */
+/** Entrance blocks where Fake KFS cannot be placed — rulebook blocks 1–3 (§3.3.5 / §4.1.4). */
 export const ENTRANCE_BLOCK_INDICES = new Set([0, 1, 2]);
 
-/** Blocks eligible for R1 KFS — pathway perimeter, excluding interior blocks 5 & 8. */
+/** Blocks eligible for R1 KFS — pathway perimeter adjacent to Pathway (§3.3.3). */
 export const R1_PATHWAY_BLOCK_INDICES: readonly number[] = Array.from({ length: 12 }, (_, i) => i).filter(
   (index) => !INTERIOR_BLOCK_INDICES.has(index),
 );
+
+/** §3.3.3 — R1 KFS only on pathway / boundary blocks (not interior 5 & 8). */
+export function canPlaceR1OnBlock(blockIndex: number): boolean {
+  return !INTERIOR_BLOCK_INDICES.has(blockIndex);
+}
+
+/** §3.3.5 / §4.1.4 — Fake KFS not on entrance blocks 1–3. */
+export function canPlaceFakeOnBlock(blockIndex: number): boolean {
+  return !ENTRANCE_BLOCK_INDICES.has(blockIndex);
+}
+
+/** §3.3.4 — R2 KFS on any forest block. */
+export function canPlaceR2OnBlock(_blockIndex: number): boolean {
+  return true;
+}
 
 /** Return the Meihua column height (mm) for a 1-based block number. */
 export function getForestBlockHeight(blockNumber: number): 200 | 400 | 600 {
@@ -106,10 +123,17 @@ export function getKfsBadgeClass(court: CourtSide, kind: "r1" | "r2" | "fake"): 
 }
 
 /**
- * Cycle forest block KFS on click during setup:
- * R1 → R2 → F → blank → R1 → …
- * Skips types blocked by placement rules or match quotas; this block’s current
- * type counts as freeable so a full board can still be cleared and re-placed.
+ * Cycle forest block KFS on click during setup (§4.1 / §3.3.3–3.3.5).
+ *
+ * Tap order: R1 → R2 → F → blank → R1 → …
+ * Skips options that break placement rules or match quotas so a wrong press
+ * can still be cleared (blank) and re-selected.
+ *
+ * Rules:
+ * - 3× R1 on pathway / boundary blocks adjacent to Pathway (not interior 5 & 8)
+ * - 4× R2 on any vacant forest blocks
+ * - 1× Fake on any vacant block except entrance 1–3
+ * - One KFS per block
  */
 export function cycleForestScrollType(
   current: ScrollType,
@@ -118,18 +142,20 @@ export function cycleForestScrollType(
   r2Count: number,
   fakeCount: number,
 ): ScrollType {
-  const isEntrance = ENTRANCE_BLOCK_INDICES.has(blockIndex);
-  const isInterior = INTERIOR_BLOCK_INDICES.has(blockIndex);
-
+  // Counts on other blocks — this cell’s current type is freeable when replacing.
   const r1Others = current === "r1" ? Math.max(0, r1Count - 1) : r1Count;
   const r2Others = current === "r2" ? Math.max(0, r2Count - 1) : r2Count;
   const fakeOthers = current === "fake" ? Math.max(0, fakeCount - 1) : fakeCount;
 
   const ring: ScrollType[] = [];
-  if (!isInterior && r1Others < 3) ring.push("r1");
-  if (r2Others < 4) ring.push("r2");
-  if (!isEntrance && fakeOthers < 1) ring.push("fake");
-  ring.push(null); // blank — always available so the loop can continue
+  // §3.3.3 — R1 only on pathway / boundary (not blocks 5 & 8)
+  if (canPlaceR1OnBlock(blockIndex) && r1Others < 3) ring.push("r1");
+  // §3.3.4 — R2 on any vacant forest block
+  if (canPlaceR2OnBlock(blockIndex) && r2Others < 4) ring.push("r2");
+  // §3.3.5 / §4.1.4 — Fake not on entrance 1–3
+  if (canPlaceFakeOnBlock(blockIndex) && fakeOthers < 1) ring.push("fake");
+  // Always allow blank so the loop recovers from a wrong selection
+  ring.push(null);
 
   const idx = ring.indexOf(current);
   if (idx === -1) return ring[0] ?? null;
