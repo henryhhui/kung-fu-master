@@ -9,7 +9,7 @@ import { useMatchSession } from "@/features/match-session/useMatchSession";
 import type { ArenaTeam, CourtSide, MatchSession, ScrollType } from "@/features/match/types";
 import { ARENA_CELLS, canPickupSpearheadAtSlot, COURT_BLUE_RGB, COURT_RED_RGB, DEFAULT_COURT, getArenaCellRenderOrder, getArenaSideLabels, getStaffRackRenderOrder, MATCH_DURATION_SECONDS, SPEARHEAD_RACK_SIZE } from "@/features/game-rules/gameConstants";
 import { getAssembledGearLocks, canReturnSpearheadSlot, canReturnStaffSlot, pickGearForAssembly, pickStaffForOpponentPoke } from "@/features/game-rules/zone1Gear";
-import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
+import { sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
 import { MatchTimerPanel } from "@/features/dashboard/components/MatchTimerPanel";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
@@ -65,7 +65,6 @@ import {
 import { formatRecorderDisplay } from "@/features/match/recorders";
 import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
 import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
-import { useTeamRobotNames } from "@/features/team-roster/TeamRobotNamesProvider";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState, resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
 import { UI } from "@/lib/uiCopy";
@@ -117,7 +116,6 @@ export default function DashboardPage() {
   const [joinError, setJoinError] = useState("");
   const [zone1QuickMode, setZone1QuickMode] = useState(false);
   const basePath = import.meta.env.BASE_URL || "/";
-  const { revision: rosterRevision } = useTeamRobotNames();
   const prevPathRef = useRef<string | null>(null);
 
   const timerSessionBase = controlledSession ?? activeSession;
@@ -571,15 +569,6 @@ export default function DashboardPage() {
     }
   };
 
-  const myRoster = useMemo(
-    () =>
-      controlledSession && sessionHasTeam(controlledSession)
-        ? findTeam(controlledSession.team ?? controlledSession.university)
-        : undefined,
-    [controlledSession, rosterRevision],
-  );
-  const robot1Label = myRoster?.robot1 ?? "R1";
-  const robot2Label = myRoster?.robot2 ?? "R2";
   const historySessions = useMemo(() => sessions.filter(isTouchedSession), [sessions]);
   const historyCourtsByMatch = useMemo(() => {
     const map = new Map<string, { red?: MatchSession; blue?: MatchSession }>();
@@ -937,10 +926,10 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-1 type-mono-caption font-bold flex-wrap justify-end">
                 <span className={getKfsBadgeClass(court, "r1")}>
-                  {robot1Label} {r1CollectedCount}/{r1ScrollCount}
+                  R1 {r1CollectedCount}/{r1ScrollCount}
                 </span>
                 <span className={getKfsBadgeClass(court, "r2")}>
-                  {robot2Label} {r2CollectedCount}/{r2ScrollCount}
+                  R2 {r2CollectedCount}/{r2ScrollCount}
                 </span>
                 <span className={getKfsBadgeClass(court, "fake")}>
                   Fake {fakeScrollCount}/1

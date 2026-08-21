@@ -107,7 +107,9 @@ export function getKfsBadgeClass(court: CourtSide, kind: "r1" | "r2" | "fake"): 
 
 /**
  * Cycle to the next valid scroll type for a forest block during setup.
- * Respects per-match quotas (3× R1, 4× R2, 1× fake) and placement rules.
+ * Order: empty → R1 → R2 → Fake → R1… (wraps). Skips types blocked by
+ * placement rules or quotas; this block’s current type counts as freeable
+ * so Fake can return to R1 when a slot is available.
  */
 export function cycleForestScrollType(
   current: ScrollType,
@@ -119,11 +121,20 @@ export function cycleForestScrollType(
   const isEntrance = ENTRANCE_BLOCK_INDICES.has(blockIndex);
   const isInterior = INTERIOR_BLOCK_INDICES.has(blockIndex);
 
-  // Build the list of types this block can cycle through
-  const options: ScrollType[] = [null];
-  if (!isInterior && (current === "r1" || r1Count < 3)) options.push("r1");
-  if (current === "r2" || r2Count < 4) options.push("r2");
-  if (!isEntrance && (current === "fake" || fakeCount < 1)) options.push("fake");
+  const r1Others = current === "r1" ? Math.max(0, r1Count - 1) : r1Count;
+  const r2Others = current === "r2" ? Math.max(0, r2Count - 1) : r2Count;
+  const fakeOthers = current === "fake" ? Math.max(0, fakeCount - 1) : fakeCount;
 
-  return options[(options.indexOf(current) + 1) % options.length];
+  const placeable: Array<"r1" | "r2" | "fake"> = [];
+  if (!isInterior && r1Others < 3) placeable.push("r1");
+  if (r2Others < 4) placeable.push("r2");
+  if (!isEntrance && fakeOthers < 1) placeable.push("fake");
+
+  if (placeable.length === 0) return null;
+  if (current === null) return placeable[0];
+
+  const idx = placeable.indexOf(current);
+  if (idx === -1) return placeable[0];
+
+  return placeable[(idx + 1) % placeable.length];
 }
