@@ -51,9 +51,8 @@ export function LoginPage({
   skipAccessCode = false,
   onComplete,
 }: LoginPageProps) {
-  const savedProfile = getRecorderProfile();
   const [intent, setIntent] = useState<LoginIntent>("new");
-  const [name, setName] = useState(savedProfile?.name ?? "");
+  const [name, setName] = useState(getRecorderProfile()?.name ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [matchIdInput, setMatchIdInput] = useState("");
@@ -62,14 +61,11 @@ export function LoginPage({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const knownRecorder = Boolean(skipAccessCode && savedProfile?.name);
-
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
 
-    const recorder = (knownRecorder ? savedProfile!.name : name).trim();
-    if (!recorder) {
+    if (!name.trim()) {
       setError(UI.enterName);
       return;
     }
@@ -87,6 +83,7 @@ export function LoginPage({
       }
     }
 
+    const recorder = name.trim();
     saveRecorderProfile(recorder);
     if (intent === "new") {
       saveLoggingModePreference(loggingMode);
@@ -142,7 +139,7 @@ export function LoginPage({
           <section className="login-form-shell glass-panel rounded-2xl">
             <div className="glass-panel-header">
               <h2 className="type-caption font-semibold text-muted-foreground">
-                {knownRecorder ? UI.startOrJoin : UI.signIn}
+                {skipAccessCode ? UI.startOrJoin : UI.signIn}
               </h2>
             </div>
 
@@ -183,22 +180,20 @@ export function LoginPage({
                 </button>
               </div>
 
-              {!knownRecorder && (
-                <div className="login-field">
-                  <FieldLabel htmlFor="login-name">{UI.recorderName}</FieldLabel>
-                  <div className="relative">
-                    <User className="login-field-icon" aria-hidden />
-                    <input
-                      id="login-name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      className="glass-input login-input pl-8 pr-3 type-body"
-                      placeholder={UI.yourName}
-                      autoComplete="name"
-                    />
-                  </div>
+              <div className="login-field">
+                <FieldLabel htmlFor="login-name">{UI.recorderName}</FieldLabel>
+                <div className="relative">
+                  <User className="login-field-icon" aria-hidden />
+                  <input
+                    id="login-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    className="glass-input login-input pl-8 pr-3 type-body"
+                    placeholder={UI.yourName}
+                    autoComplete="name"
+                  />
                 </div>
-              )}
+              </div>
 
               {!skipAccessCode && (
                 <div className="login-field">
