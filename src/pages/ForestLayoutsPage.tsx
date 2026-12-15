@@ -20,7 +20,6 @@ import {
 import {
   FOREST_LAYOUT_CATALOG_SIZE,
   formatForestLayoutCounts,
-  formatForestLayoutId,
   formatForestLayoutLegend,
   getForestLayoutById,
   getForestLayoutCatalog,
@@ -149,8 +148,8 @@ export default function ForestLayoutsPage() {
                   <div>
                     <p className="type-ui font-extrabold font-mono text-primary">{selectedEntry.id}</p>
                     <p className="type-caption text-muted-foreground mt-0.5">
-                      #{selectedEntry.index.toLocaleString()}
-                      {selectedEntry.id.startsWith("Z2-C-") ? " · custom" : ` of ${FOREST_LAYOUT_CATALOG_SIZE.toLocaleString()}`}
+                      #{selectedEntry.index.toLocaleString()} of{" "}
+                      {FOREST_LAYOUT_CATALOG_SIZE.toLocaleString()}
                     </p>
                   </div>
                   <CourtSideToggle court={previewCourt} onChange={setPreviewCourt} />

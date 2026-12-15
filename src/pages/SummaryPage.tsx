@@ -210,7 +210,7 @@ function SessionRow({
             <Target className="h-3.5 w-3.5" />
             Zone 3 arena
           </div>
-          <ArenaHistoryGrid grid={session.tttGrid} court={session.court} showSideLabels />
+          <ArenaHistoryGrid grid={session.arenaGrid} court={session.court} showSideLabels />
         </div>
 
       </div>
@@ -336,8 +336,8 @@ function MatchGroupCard({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const isPaired = Boolean(group.red && group.blue && sessionHasTeam(group.red) && sessionHasTeam(group.blue));
-  const redKfm = group.red ? detectKungFuMasterWin(group.red.tttGrid) === "red" : false;
-  const blueKfm = group.blue ? detectKungFuMasterWin(group.blue.tttGrid) === "blue" : false;
+  const redKfm = group.red ? detectKungFuMasterWin(group.red.arenaGrid) === "red" : false;
+  const blueKfm = group.blue ? detectKungFuMasterWin(group.blue.arenaGrid) === "blue" : false;
   const recorderLabel = formatPairedRecorderSummary(group.blue, group.red);
 
   return (

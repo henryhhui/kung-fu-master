@@ -44,16 +44,15 @@ export interface MatchSession {
   events: TimeEvent[];
   notes: string;
   totalPoints: number;
-  tttGrid: ArenaTeam[];
+  /** Zone 3 3×3 arena occupancy (DB column `arena_grid`). */
+  arenaGrid: ArenaTeam[];
   /** Recorders currently logging this court row. */
   recorders: string[];
-  /** Per-court Zone 2 layout — NOT synced between red/blue recorders. */
+  /** Per-court Zone 2 layout — not synced between red/blue recorders. */
   forestBlocks: ForestBlock[];
   staffStates: boolean[];
   spearheadStates: boolean[];
   matchFinished: boolean;
   matchTimer: MatchTimerState;
-  /** @deprecated Stored in matchTimer.redTeamSelectedAt / blueTeamSelectedAt */
-  teamSelectedAt?: number;
   createdAt: number;
 }

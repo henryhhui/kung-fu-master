@@ -1,10 +1,11 @@
 /**
- * Shared UI copy — keep short and consistent across Login, Dashboard, Summary, Forest, Team.
+ * Shared UI copy — keep short and consistent across start/join, dashboard, summary, and planner.
  */
 
 export const UI = {
   loading: "Loading…",
   connecting: "Connecting…",
+  starting: "Starting…",
 
   notesTitle: "Notes",
   notesPlaceholder: "Add notes…",
@@ -39,6 +40,10 @@ export const UI = {
   summaryNav: "Summary",
   back: "Back",
   newMatch: "New match",
+  startMatch: "Start match",
+  joinMatch: "Join match",
+  join: "Join",
+  reset: "Reset",
   teamPlanner: "Team planner",
   zone2Catalog: "Zone 2 catalog",
   findLayout: "Find layout",
@@ -47,24 +52,24 @@ export const UI = {
   browseCatalog: "Browse catalog",
 
   startOrJoin: "Start or join",
-  signIn: "Sign in",
   recorderName: "Recorder name",
   yourName: "Your name",
+  yourCourt: "Your court",
+  matchId: "Match ID",
   joinById: "Join by ID",
 
   cloudOffline: "Cloud offline",
   cloudRequired: "Cloud sync unavailable — redeploy after setting build env vars",
-  cloudNotConfigured: "Cloud not configured.",
+  cloudNotConfigured: "Cloud database not configured.",
 
   enterName: "Enter your name.",
   enterMatchId: "Enter a match ID.",
-  badAccessCode: "Wrong access code.",
   couldNotJoin: "Could not join.",
   couldNotStart: "Could not start.",
   layoutNotFound: "Layout not found. Use Z2-00001.",
   otherCourtMissing: "Other court is not set up yet.",
   joinClosed: "Match started — other court is locked.",
-  resetConfirm: "Clear scoring, logs, and timer for this session?",
+  resetConfirm: "Clear scoring, logs, timer, and Zone boards for this match?",
   deleteSession: "Delete this session?",
 
   soloTimerHost: "Solo · you run the timer",

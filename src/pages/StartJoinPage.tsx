@@ -1,9 +1,9 @@
 /**
- * Login gate — brand + form; start or join a match (embedded by DashboardPage).
+ * Start/join screen — brand + form (embedded by DashboardPage).
  */
 
 import { useState } from "react";
-import { Eye, EyeOff, Hash, KeyRound, LogIn, Plus, User } from "lucide-react";
+import { Hash, Play, Plus, User } from "lucide-react";
 import { CloudSyncBadge } from "@/components/layout/CloudSyncBadge";
 import { CourtSideToggle } from "@/components/layout/CourtSideToggle";
 import { LoggingModeToggle } from "@/components/layout/LoggingModeToggle";
@@ -16,17 +16,13 @@ import { getLoggingModePreference, saveLoggingModePreference } from "@/lib/loggi
 import { cn } from "@/lib/utils";
 import { UI } from "@/lib/uiCopy";
 
-const ACCESS_CODE = "m2m2m2m2";
+type StartJoinIntent = "new" | "join";
 
-type LoginIntent = "new" | "join";
-
-export interface LoginPageProps {
+export interface StartJoinPageProps {
   basePath: string;
   syncStatus: SyncStatus;
   syncHint: string | null;
   isCloudEnabled: boolean;
-  /** Returning recorder — skip access code, only pick new/join. */
-  skipAccessCode?: boolean;
   onComplete: (options: {
     recorder: string;
     court: CourtSide;
@@ -43,18 +39,15 @@ function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.R
   );
 }
 
-export function LoginPage({
+export function StartJoinPage({
   basePath,
   syncStatus,
   syncHint,
   isCloudEnabled,
-  skipAccessCode = false,
   onComplete,
-}: LoginPageProps) {
-  const [intent, setIntent] = useState<LoginIntent>("new");
+}: StartJoinPageProps) {
+  const [intent, setIntent] = useState<StartJoinIntent>("new");
   const [name, setName] = useState(getRecorderProfile()?.name ?? "");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [matchIdInput, setMatchIdInput] = useState("");
   const [court, setCourt] = useState<CourtSide>(DEFAULT_COURT);
   const [loggingMode, setLoggingMode] = useState<LoggingMode>(() => getLoggingModePreference());
@@ -67,10 +60,6 @@ export function LoginPage({
 
     if (!name.trim()) {
       setError(UI.enterName);
-      return;
-    }
-    if (!skipAccessCode && password !== ACCESS_CODE) {
-      setError(UI.badAccessCode);
       return;
     }
 
@@ -105,13 +94,13 @@ export function LoginPage({
   };
 
   return (
-    <div className="login-frame glass-surface">
-      <header className="login-frame-header">
+    <div className="session-entry-frame glass-surface">
+      <header className="session-entry-frame-header">
         <a href={basePath} className="flex items-center gap-2 min-w-0" aria-label="HKU Robocon">
           <img
             src={`${basePath}hku-robocon-logo-01.png`}
             alt=""
-            className="login-header-logo"
+            className="session-entry-header-logo"
           />
           <span className="font-bold type-ui text-foreground truncate hidden sm:inline">
             HKU Robocon
@@ -120,35 +109,35 @@ export function LoginPage({
         <CloudSyncBadge status={syncStatus} hint={syncHint} />
       </header>
 
-      <main className="login-frame-main">
-        <div className="login-frame-grid">
-          <section className="login-brand">
+      <main className="session-entry-frame-main">
+        <div className="session-entry-frame-grid">
+          <section className="session-entry-brand">
             <img
               src={`${basePath}kung-fu-master.png`}
               alt=""
-              className="login-brand-art"
+              className="session-entry-brand-art"
             />
-            <div className="login-brand-copy">
-              <h1 className="type-hero text-primary login-brand-title">Kung Fu Master</h1>
-              <p className="type-hero-sub text-muted-foreground login-brand-sub">
+            <div className="session-entry-brand-copy">
+              <h1 className="type-hero text-primary session-entry-brand-title">Kung Fu Master</h1>
+              <p className="type-hero-sub text-muted-foreground session-entry-brand-sub">
                 @HKU Robocon Team 2026
               </p>
             </div>
           </section>
 
-          <section className="login-form-shell glass-panel rounded-2xl">
+          <section className="session-entry-form-shell glass-panel rounded-2xl">
             <div className="glass-panel-header">
               <h2 className="type-caption font-semibold text-muted-foreground">
-                {skipAccessCode ? UI.startOrJoin : UI.signIn}
+                {UI.startOrJoin}
               </h2>
             </div>
 
             <form
               onSubmit={(event) => void submit(event)}
-              className="login-form bg-white/40"
+              className="session-entry-form bg-white/40"
             >
               <div
-                className="login-intent"
+                className="session-entry-intent"
                 role="tablist"
                 aria-label={UI.startOrJoin}
               >
@@ -158,8 +147,8 @@ export function LoginPage({
                   aria-selected={intent === "new"}
                   onClick={() => setIntent("new")}
                   className={cn(
-                    "login-intent-btn",
-                    intent === "new" && "login-intent-btn-active",
+                    "session-entry-intent-btn",
+                    intent === "new" && "session-entry-intent-btn-active",
                   )}
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
@@ -171,8 +160,8 @@ export function LoginPage({
                   aria-selected={intent === "join"}
                   onClick={() => setIntent("join")}
                   className={cn(
-                    "login-intent-btn",
-                    intent === "join" && "login-intent-btn-active",
+                    "session-entry-intent-btn",
+                    intent === "join" && "session-entry-intent-btn-active",
                   )}
                 >
                   <Hash className="h-3.5 w-3.5 shrink-0" />
@@ -180,54 +169,28 @@ export function LoginPage({
                 </button>
               </div>
 
-              <div className="login-field">
-                <FieldLabel htmlFor="login-name">{UI.recorderName}</FieldLabel>
+              <div className="session-entry-field">
+                <FieldLabel htmlFor="session-entry-name">{UI.recorderName}</FieldLabel>
                 <div className="relative">
-                  <User className="login-field-icon" aria-hidden />
+                  <User className="session-entry-field-icon" aria-hidden />
                   <input
-                    id="login-name"
+                    id="session-entry-name"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    className="glass-input login-input pl-8 pr-3 type-body"
+                    className="glass-input session-entry-input pl-8 pr-3 type-body"
                     placeholder={UI.yourName}
                     autoComplete="name"
                   />
                 </div>
               </div>
 
-              {!skipAccessCode && (
-                <div className="login-field">
-                  <FieldLabel htmlFor="login-code">Access code</FieldLabel>
-                  <div className="relative">
-                    <KeyRound className="login-field-icon" aria-hidden />
-                    <input
-                      id="login-code"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      className="glass-input login-input pl-8 pr-10 type-body"
-                      placeholder="Team code"
-                      autoComplete="off"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((value) => !value)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded"
-                      aria-label={showPassword ? "Hide access code" : "Show access code"}
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="login-field">
-                <FieldLabel>Your court</FieldLabel>
+              <div className="session-entry-field">
+                <FieldLabel>{UI.yourCourt}</FieldLabel>
                 <CourtSideToggle court={court} onChange={setCourt} variant="pill" className="w-full" />
               </div>
 
               {intent === "new" && (
-                <div className="login-field">
+                <div className="session-entry-field">
                   <FieldLabel>{UI.loggingMode}</FieldLabel>
                   <LoggingModeToggle
                     value={loggingMode}
@@ -239,15 +202,15 @@ export function LoginPage({
               )}
 
               {intent === "join" && (
-                <div className="login-field">
-                  <FieldLabel htmlFor="login-match-id">Match ID</FieldLabel>
+                <div className="session-entry-field">
+                  <FieldLabel htmlFor="session-entry-match-id">{UI.matchId}</FieldLabel>
                   <div className="relative">
-                    <Hash className="login-field-icon" aria-hidden />
+                    <Hash className="session-entry-field-icon" aria-hidden />
                     <input
-                      id="login-match-id"
+                      id="session-entry-match-id"
                       value={matchIdInput}
                       onChange={(event) => setMatchIdInput(event.target.value.toUpperCase())}
-                      className="glass-input login-input pl-8 pr-3 font-mono type-body uppercase"
+                      className="glass-input session-entry-input pl-8 pr-3 font-mono type-body uppercase"
                       placeholder={DEFAULT_MATCH_ID_HINT}
                       autoComplete="off"
                     />
@@ -264,10 +227,10 @@ export function LoginPage({
               <button
                 type="submit"
                 disabled={busy || !isCloudEnabled}
-                className="login-submit"
+                className="session-entry-submit"
               >
-                <LogIn className="h-4 w-4 shrink-0" />
-                {busy ? "Starting…" : intent === "join" ? "Join match" : "Start match"}
+                <Play className="h-4 w-4 shrink-0" />
+                {busy ? UI.starting : intent === "join" ? UI.joinMatch : UI.startMatch}
               </button>
             </form>
           </section>

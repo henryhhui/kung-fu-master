@@ -1,14 +1,11 @@
 /**
- * Per-court recorder names. The only persisted field is `recorders: string[]`.
- * Legacy `recorder` text is accepted only when reading old database rows.
+ * Per-court recorder names. Persisted as `recorders: string[]` on match_sessions.
  */
 
 import type { MatchSession } from "@/features/match/types";
 
 export type RecorderFields = {
   recorders?: unknown;
-  /** Legacy text column — ignored once `recorders` has real names. */
-  recorder?: unknown;
 };
 
 function uniqueNames(names: string[]): string[] {
@@ -55,23 +52,13 @@ function parseNameList(value?: unknown): string[] {
   return looksLikeSplitName(parts) ? [parts.join("")] : parts;
 }
 
-export function parseRecorderField(value?: unknown): string[] {
-  return parseNameList(value);
-}
-
 export function normalizeRecorderNames(...sources: unknown[]): string[] {
   return uniqueNames(sources.flatMap((source) => parseNameList(source)));
 }
 
 /** Names on this court row. */
 export function getSessionRecorderNames(session: RecorderFields): string[] {
-  const fromArray = parseNameList(session.recorders);
-  if (fromArray.length > 0 && !looksLikeSplitName(fromArray)) {
-    return fromArray;
-  }
-  const fromText = parseNameList(session.recorder);
-  if (looksLikeSplitName(fromArray) && fromText.length === 1) return fromText;
-  return uniqueNames([...fromArray, ...fromText]);
+  return parseNameList(session.recorders);
 }
 
 export function formatRecorderDisplay(session: RecorderFields): string {

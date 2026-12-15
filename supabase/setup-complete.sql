@@ -1,27 +1,28 @@
 -- Kung Fu Master — Supabase schema (idempotent)
 -- Re-run in the SQL editor after schema pulls. Does not drop row data.
 --
--- Columns = snake_case of TypeScript fields.
+-- This script owns ALL column renames / data transfers for older schemas.
+-- The app mappers only convert camelCase ↔ snake_case for the final names below.
 --
--- match_sessions          ← MatchSession
+-- match_sessions
 --   id, match_id, match_label, recorders, court, mode, team, robot1, robot2,
 --   university, opponent_team, opponent_score, events, notes, total_points,
---   ttt_grid, forest_blocks, staff_states, spearhead_states, match_finished,
+--   arena_grid, forest_blocks, staff_states, spearhead_states, match_finished,
 --   match_timer, created_at, updated_at
 --
--- team_forest_layouts     ← TeamForestLayout
+-- team_forest_layouts
 --   id, team_value, label, court, forest_blocks, catalog_layout_id,
 --   sort_order, created_at, updated_at
 --
--- team_robot_names        ← TeamRobotNames
+-- team_robot_names
 --   team_value, robot1, robot2, updated_at
 --
 -- team_layout_notes
 --   team_value, note, updated_at
 --
--- Shared (both courts):   ttt_grid, match_finished, match_timer
--- Per court:              recorders, team, robots, events, notes, points,
---                         forest_blocks, staff_states, spearhead_states
+-- Shared (both courts): arena_grid, match_finished, match_timer, mode
+-- Per court: recorders, team, robots, events, notes, points,
+--            forest_blocks, staff_states, spearhead_states
 
 -- ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -73,7 +74,7 @@ create table if not exists public.match_sessions (
   events jsonb not null default '[]'::jsonb,
   notes text not null default '',
   total_points integer not null default 0,
-  ttt_grid jsonb not null default '[]'::jsonb,
+  arena_grid jsonb not null default '[]'::jsonb,
   forest_blocks jsonb not null default '[]'::jsonb,
   staff_states jsonb not null default '[]'::jsonb,
   spearhead_states jsonb not null default '[]'::jsonb,
@@ -84,7 +85,7 @@ create table if not exists public.match_sessions (
   unique (match_id, court)
 );
 
--- Legacy column renames (no-op when already current).
+-- Full transfer: rename old column names → final schema (no-op when already current).
 select public.kfm_rename_column_if_exists('match_sessions', 'team_name', 'team');
 select public.kfm_rename_column_if_exists('match_sessions', 'is_finished', 'match_finished');
 select public.kfm_rename_column_if_exists('match_sessions', 'recorder_name', 'recorder');
@@ -92,7 +93,7 @@ select public.kfm_rename_column_if_exists('match_sessions', 'court_side', 'court
 select public.kfm_rename_column_if_exists('match_sessions', 'session_mode', 'mode');
 select public.kfm_rename_column_if_exists('match_sessions', 'match_events', 'events');
 select public.kfm_rename_column_if_exists('match_sessions', 'total_score', 'total_points');
-select public.kfm_rename_column_if_exists('match_sessions', 'arena_grid', 'ttt_grid');
+select public.kfm_rename_column_if_exists('match_sessions', 'ttt_grid', 'arena_grid');
 select public.kfm_rename_column_if_exists('match_sessions', 'meihua_columns', 'forest_blocks');
 
 alter table public.match_sessions add column if not exists match_label text;
@@ -106,7 +107,7 @@ alter table public.match_sessions add column if not exists opponent_score intege
 alter table public.match_sessions add column if not exists events jsonb not null default '[]'::jsonb;
 alter table public.match_sessions add column if not exists notes text not null default '';
 alter table public.match_sessions add column if not exists total_points integer not null default 0;
-alter table public.match_sessions add column if not exists ttt_grid jsonb not null default '[]'::jsonb;
+alter table public.match_sessions add column if not exists arena_grid jsonb not null default '[]'::jsonb;
 alter table public.match_sessions add column if not exists forest_blocks jsonb not null default '[]'::jsonb;
 alter table public.match_sessions add column if not exists staff_states jsonb not null default '[]'::jsonb;
 alter table public.match_sessions add column if not exists spearhead_states jsonb not null default '[]'::jsonb;
@@ -115,6 +116,26 @@ alter table public.match_sessions add column if not exists match_timer jsonb not
 alter table public.match_sessions add column if not exists mode text not null default 'international';
 alter table public.match_sessions add column if not exists created_at timestamptz not null default now();
 alter table public.match_sessions add column if not exists updated_at timestamptz not null default now();
+
+-- If both ttt_grid and arena_grid exist, copy then drop the old column.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'match_sessions' and column_name = 'ttt_grid'
+  ) and exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'match_sessions' and column_name = 'arena_grid'
+  ) then
+    update public.match_sessions
+    set arena_grid = ttt_grid
+    where (arena_grid is null or arena_grid = '[]'::jsonb)
+      and ttt_grid is not null
+      and ttt_grid <> '[]'::jsonb;
+
+    alter table public.match_sessions drop column ttt_grid;
+  end if;
+end $$;
 
 -- Fold legacy recorder text → recorders jsonb, then drop text column.
 do $$

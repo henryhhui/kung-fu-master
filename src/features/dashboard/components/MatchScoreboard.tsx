@@ -259,7 +259,7 @@ export function MatchScoreboard({
   const hostCourt = activeSession.matchTimer?.hostCourt ?? "red";
   const redTeamValue = redSession?.team ?? redSession?.university;
   const blueTeamValue = blueSession?.team ?? blueSession?.university;
-  const kfmWinner = detectKungFuMasterWin(activeSession.tttGrid);
+  const kfmWinner = detectKungFuMasterWin(activeSession.arenaGrid);
   const iAmHost = controlledCourt === hostCourt;
   const opponentSession = controlledCourt === "red" ? blueSession : redSession;
   const opponentTeam = opponentSession?.team ?? opponentSession?.university ?? "";
@@ -271,7 +271,7 @@ export function MatchScoreboard({
   const handleTeamChange = (value: string) => {
     if (setupLocked) return;
     if (value === "none") {
-      onTeamChange({ ...clearTeamPayload(), teamSelectedAt: undefined });
+      onTeamChange(clearTeamPayload());
       return;
     }
     onTeamChange(teamSelectPayload(value));

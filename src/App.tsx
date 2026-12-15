@@ -33,7 +33,7 @@ function AppRoutes() {
 }
 
 export default function App() {
-  // BASE_URL supports GitHub Pages sub-path deployment (e.g. /kung-fu-master/)
+  // BASE_URL supports subpath deploys (e.g. /kung-fu-master/)
   return (
     <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <TeamRobotNamesProvider>

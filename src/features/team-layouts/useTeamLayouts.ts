@@ -5,8 +5,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CourtSide, ForestBlock } from "@/features/match/types";
 import { resolveForestLayoutId } from "@/features/game-rules/forestLayoutCatalog";
-import { forestBlocksToTypes, typesToForestBlocks } from "@/features/game-rules/forestLayoutCatalog";
-import { mapTeamLayoutRow, mapTeamLayoutToRow } from "@/features/team-layouts/teamLayoutMapper";
+import {
+  mapTeamLayoutNotesRow,
+  mapTeamLayoutNotesToRow,
+  mapTeamLayoutRow,
+  mapTeamLayoutToRow,
+} from "@/features/team-layouts/teamLayoutMapper";
 import {
   TEAM_LAYOUT_NOTES_TABLE,
   TEAM_LAYOUTS_TABLE,
@@ -14,6 +18,7 @@ import {
 } from "@/features/team-layouts/types";
 import { isSupabaseEnabled } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabaseClient";
+import { UI } from "@/lib/uiCopy";
 
 export function useTeamLayouts() {
   const [layouts, setLayouts] = useState<TeamForestLayout[]>([]);
@@ -26,7 +31,7 @@ export function useTeamLayouts() {
     setError(null);
 
     if (!isSupabaseEnabled()) {
-      setError("Cloud database not configured.");
+      setError(UI.cloudNotConfigured);
       setLayouts([]);
       setLoading(false);
       return;
@@ -51,7 +56,8 @@ export function useTeamLayouts() {
     if (!notesError) {
       const nextNotes: Record<string, string> = {};
       for (const row of notesData ?? []) {
-        nextNotes[String(row.team_value)] = String(row.note ?? "");
+        const mapped = mapTeamLayoutNotesRow(row as Record<string, unknown>);
+        nextNotes[mapped.teamValue] = mapped.note;
       }
       setTeamNotes(nextNotes);
     }
@@ -65,7 +71,7 @@ export function useTeamLayouts() {
 
   const persist = useCallback(async (layout: TeamForestLayout) => {
     if (!isSupabaseEnabled()) {
-      throw new Error("Cloud database not configured.");
+      throw new Error(UI.cloudNotConfigured);
     }
 
     const { error: upsertError } = await supabase
@@ -116,7 +122,7 @@ export function useTeamLayouts() {
 
   const deleteLayout = useCallback(async (id: string) => {
     if (!isSupabaseEnabled()) {
-      throw new Error("Cloud database not configured.");
+      throw new Error(UI.cloudNotConfigured);
     }
 
     const { error: delError } = await supabase.from(TEAM_LAYOUTS_TABLE).delete().eq("id", id);
@@ -135,11 +141,11 @@ export function useTeamLayouts() {
 
   const saveTeamNote = useCallback(async (teamValue: string, note: string) => {
     if (!isSupabaseEnabled()) {
-      throw new Error("Cloud database not configured.");
+      throw new Error(UI.cloudNotConfigured);
     }
     const { error: upsertError } = await supabase
       .from(TEAM_LAYOUT_NOTES_TABLE)
-      .upsert({ team_value: teamValue, note, updated_at: new Date().toISOString() }, { onConflict: "team_value" });
+      .upsert(mapTeamLayoutNotesToRow(teamValue, note), { onConflict: "team_value" });
     if (upsertError) throw new Error(upsertError.message);
     setTeamNotes((prev) => ({ ...prev, [teamValue]: note }));
   }, []);
@@ -158,5 +164,3 @@ export function useTeamLayouts() {
     isCloudEnabled: isSupabaseEnabled(),
   };
 }
-
-export { typesToForestBlocks };

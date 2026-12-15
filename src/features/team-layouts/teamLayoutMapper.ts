@@ -1,6 +1,6 @@
 /**
- * Maps TeamForestLayout ↔ public.team_forest_layouts
- * (snake_case of TypeScript fields — see supabase/setup-complete.sql).
+ * Maps team layout / note types (camelCase) ↔ Supabase rows (snake_case).
+ * Schema: supabase/setup-complete.sql
  */
 
 import type { TeamForestLayout } from "@/features/team-layouts/types";
@@ -19,17 +19,24 @@ export interface TeamForestLayoutRow {
   updated_at: string;
 }
 
+/** Postgres row for public.team_layout_notes. */
+export interface TeamLayoutNotesRow {
+  team_value: string;
+  note: string;
+  updated_at: string;
+}
+
 export function mapTeamLayoutRow(row: Record<string, unknown>): TeamForestLayout {
   return {
     id: String(row.id),
-    teamValue: String(row.team_value ?? row.teamValue ?? ""),
+    teamValue: String(row.team_value ?? ""),
     label: String(row.label ?? "Layout"),
-    court: (row.court ?? "red") as TeamForestLayout["court"],
-    forestBlocks: (row.forest_blocks ?? row.forestBlocks ?? []) as ForestBlock[],
-    catalogLayoutId: (row.catalog_layout_id ?? row.catalogLayoutId ?? null) as string | null,
-    sortOrder: Number(row.sort_order ?? row.sortOrder ?? 0),
-    createdAt: String(row.created_at ?? row.createdAt ?? new Date().toISOString()),
-    updatedAt: String(row.updated_at ?? row.updatedAt ?? new Date().toISOString()),
+    court: (row.court as TeamForestLayout["court"]) || "red",
+    forestBlocks: (row.forest_blocks ?? []) as ForestBlock[],
+    catalogLayoutId: (row.catalog_layout_id as string | null) ?? null,
+    sortOrder: Number(row.sort_order ?? 0),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
   };
 }
 
@@ -43,6 +50,27 @@ export function mapTeamLayoutToRow(layout: TeamForestLayout): TeamForestLayoutRo
     catalog_layout_id: layout.catalogLayoutId,
     sort_order: layout.sortOrder,
     created_at: layout.createdAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function mapTeamLayoutNotesRow(row: Record<string, unknown>): {
+  teamValue: string;
+  note: string;
+} {
+  return {
+    teamValue: String(row.team_value ?? ""),
+    note: String(row.note ?? ""),
+  };
+}
+
+export function mapTeamLayoutNotesToRow(
+  teamValue: string,
+  note: string,
+): TeamLayoutNotesRow {
+  return {
+    team_value: teamValue,
+    note,
     updated_at: new Date().toISOString(),
   };
 }

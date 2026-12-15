@@ -28,12 +28,6 @@ export function parseMatchIdFromRowId(rowId: string): string {
   return rowId.slice(0, separatorIndex);
 }
 
-export function parseCourtFromRowId(rowId: string): CourtSide | null {
-  if (rowId.endsWith(`${ID_SEPARATOR}red`)) return "red";
-  if (rowId.endsWith(`${ID_SEPARATOR}blue`)) return "blue";
-  return null;
-}
-
 export function oppositeCourt(court: CourtSide): CourtSide {
   return court === "red" ? "blue" : "red";
 }

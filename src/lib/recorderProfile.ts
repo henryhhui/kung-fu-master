@@ -1,51 +1,36 @@
 /**
- * Device-local recorder profile (name + verified access).
- * Stored in localStorage so returning visits skip the access-code gate.
- * Migrates once from legacy `trackmaster_recorder_profile`.
+ * Device-local recorder profile (saved name).
+ * Stored in localStorage so returning visits keep the recorder name.
  */
 
 const RECORDER_STORAGE_KEY = "kfm_recorder_profile";
-const LEGACY_RECORDER_STORAGE_KEY = "trackmaster_recorder_profile";
 
 export interface RecorderProfile {
   name: string;
-  verifiedAt: number;
 }
 
-function readProfile(key: string): RecorderProfile | null {
+export function getRecorderProfile(): RecorderProfile | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(RECORDER_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as RecorderProfile;
+    const parsed = JSON.parse(raw) as { name?: string };
     if (!parsed?.name?.trim()) return null;
-    return { name: parsed.name.trim(), verifiedAt: parsed.verifiedAt ?? Date.now() };
+    return { name: parsed.name.trim() };
   } catch {
     return null;
   }
 }
 
-export function getRecorderProfile(): RecorderProfile | null {
-  const current = readProfile(RECORDER_STORAGE_KEY);
-  if (current) return current;
-
-  const legacy = readProfile(LEGACY_RECORDER_STORAGE_KEY);
-  if (!legacy) return null;
-
-  saveRecorderProfile(legacy.name);
-  localStorage.removeItem(LEGACY_RECORDER_STORAGE_KEY);
-  return getRecorderProfile();
-}
-
 export function saveRecorderProfile(name: string): RecorderProfile {
-  const profile: RecorderProfile = { name: name.trim(), verifiedAt: Date.now() };
+  const profile: RecorderProfile = { name: name.trim() };
   if (typeof window !== "undefined") {
     localStorage.setItem(RECORDER_STORAGE_KEY, JSON.stringify(profile));
-    localStorage.removeItem(LEGACY_RECORDER_STORAGE_KEY);
   }
   return profile;
 }
 
-export function isRecorderVerified(): boolean {
+/** True when this browser has a saved recorder name. */
+export function hasRecorderProfile(): boolean {
   return Boolean(getRecorderProfile()?.name);
 }

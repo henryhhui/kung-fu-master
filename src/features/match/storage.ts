@@ -2,7 +2,7 @@
  * Match session factories and shared-field helpers (cloud persistence via Supabase).
  */
 
-import { SPEARHEAD_RACK_SIZE, DEFAULT_COURT } from "@/features/game-rules/gameConstants";
+import { SPEARHEAD_RACK_SIZE, STAFF_RACK_SIZE, DEFAULT_COURT } from "@/features/game-rules/gameConstants";
 import { getForestBlockHeight } from "@/features/game-rules/meihuaForest";
 import { findTeam, sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
@@ -26,7 +26,7 @@ function normalizeForestBlocks(blocks?: ForestBlock[]): ForestBlock[] {
 }
 
 function normalizeStaffStates(states?: boolean[]): boolean[] {
-  return states?.length === 4 ? states : Array(4).fill(false);
+  return states?.length === STAFF_RACK_SIZE ? states : Array(STAFF_RACK_SIZE).fill(false);
 }
 
 function normalizeSpearheadStates(states?: boolean[]): boolean[] {
@@ -40,8 +40,8 @@ function normalizeArenaGrid(grid?: ArenaTeam[]): ArenaTeam[] {
   return grid?.length === 9 ? grid : (Array(9).fill(null) as ArenaTeam[]);
 }
 
-export function migrateSession(session: MatchSession & { recorder?: string }): MatchSession {
-  const { recorder: _legacyRecorder, ...rest } = session;
+export function migrateSession(session: MatchSession): MatchSession {
+  const rest = session;
   const matchId = rest.matchId ?? rest.id.split("__")[0] ?? rest.id;
   const court = rest.court ?? DEFAULT_COURT;
   const focusTeam = rest.team ?? rest.university;
@@ -59,7 +59,7 @@ export function migrateSession(session: MatchSession & { recorder?: string }): M
     forestBlocks: normalizeForestBlocks(session.forestBlocks),
     staffStates: normalizeStaffStates(session.staffStates),
     spearheadStates: normalizeSpearheadStates(session.spearheadStates),
-    tttGrid: normalizeArenaGrid(session.tttGrid),
+    arenaGrid: normalizeArenaGrid(session.arenaGrid),
     matchFinished: session.matchFinished ?? false,
     opponentScore: session.opponentScore ?? 0,
     matchTimer: migrateMatchTimerState(session.matchTimer, court),
@@ -74,7 +74,7 @@ export interface CreateSessionOptions {
   matchId?: string;
   recorder?: string;
   mode?: LoggingMode;
-  sharedTemplate?: Pick<MatchSession, "tttGrid" | "matchFinished" | "matchTimer" | "mode">;
+  sharedTemplate?: Pick<MatchSession, "arenaGrid" | "matchFinished" | "matchTimer" | "mode">;
 }
 
 export function createSession(options: CreateSessionOptions): MatchSession {
@@ -94,9 +94,9 @@ export function createSession(options: CreateSessionOptions): MatchSession {
     events: [],
     notes: "",
     totalPoints: 0,
-    tttGrid: sharedTemplate?.tttGrid ?? (Array(9).fill(null) as ArenaTeam[]),
+    arenaGrid: sharedTemplate?.arenaGrid ?? (Array(9).fill(null) as ArenaTeam[]),
     forestBlocks: createDefaultForestBlocks(),
-    staffStates: Array(4).fill(false),
+    staffStates: Array(STAFF_RACK_SIZE).fill(false),
     spearheadStates: Array(SPEARHEAD_RACK_SIZE).fill(false),
     matchFinished: sharedTemplate?.matchFinished ?? false,
     matchTimer: sharedTemplate?.matchTimer ?? createDefaultMatchTimerState(court),
@@ -104,12 +104,12 @@ export function createSession(options: CreateSessionOptions): MatchSession {
   });
 }
 
-export const SHARED_MATCH_FIELDS = ["tttGrid", "matchFinished", "matchTimer", "mode"] as const;
+export const SHARED_MATCH_FIELDS = ["arenaGrid", "matchFinished", "matchTimer", "mode"] as const;
 export type SharedMatchFields = Pick<MatchSession, (typeof SHARED_MATCH_FIELDS)[number]>;
 
 export function pickSharedFields(session: MatchSession): SharedMatchFields {
   return {
-    tttGrid: session.tttGrid,
+    arenaGrid: session.arenaGrid,
     matchFinished: session.matchFinished,
     matchTimer: session.matchTimer,
     mode: session.mode,
@@ -121,7 +121,7 @@ export function mergeSharedFields(session: MatchSession, shared: Partial<SharedM
   const rawTimer = shared.matchTimer ?? session.matchTimer;
   return migrateSession({
     ...session,
-    tttGrid: shared.tttGrid ?? session.tttGrid,
+    arenaGrid: shared.arenaGrid ?? session.arenaGrid,
     matchFinished,
     // Finished matches must keep a stopped clock — stale sibling/timer patches can still be running.
     matchTimer: matchFinished ? endMatchClock(rawTimer) : rawTimer,
@@ -242,7 +242,7 @@ function mergeBooleanRack(
 /** Rebuild Zone 1 staff rack from the merged event log (multi-user safe). */
 function deriveStaffStatesFromEvents(events: TimeEvent[]): boolean[] | null {
   let touched = false;
-  const states = Array(4).fill(false) as boolean[];
+  const states = Array(STAFF_RACK_SIZE).fill(false) as boolean[];
   for (const event of events) {
     const type = event.type;
     if (type === "Z1_STAFF_PICKUP_QUICK") {
@@ -363,18 +363,28 @@ function mergeForestBlocks(
 export function mergeSessionFromRemote(
   local: MatchSession,
   remote: MatchSession,
-  options?: { preferLocalShared?: boolean; preferLocalCourtGear?: boolean },
+  options?: {
+    preferLocalShared?: boolean;
+    preferLocalCourtGear?: boolean;
+    /** Skip event union — keep local log as-is (reset / intentional clear). */
+    replaceEvents?: boolean;
+  },
 ): MatchSession {
   const preferLocalShared = options?.preferLocalShared ?? false;
   const preferLocalCourtGear = options?.preferLocalCourtGear ?? preferLocalShared;
-  const events = mergeEvents(local.events, remote.events);
+  const replaceEvents = options?.replaceEvents ?? false;
+  const events = replaceEvents ? local.events : mergeEvents(local.events, remote.events);
   const shared = pickSharedFields(remote);
   const mergedRecorders = normalizeRecorderNames(local.recorders, remote.recorders);
-  const matchFinished = remote.matchFinished || local.matchFinished;
+  // While local writes are in flight, allow un-finishing (Reset). Otherwise OR keeps
+  // finished sticky across both courts.
+  const matchFinished = preferLocalShared
+    ? local.matchFinished
+    : remote.matchFinished || local.matchFinished;
   const rawTimer = preferLocalShared ? local.matchTimer : (shared.matchTimer ?? local.matchTimer);
 
-  const derivedStaff = deriveStaffStatesFromEvents(events);
-  const derivedSpearheads = deriveSpearheadStatesFromEvents(events);
+  const derivedStaff = replaceEvents ? null : deriveStaffStatesFromEvents(events);
+  const derivedSpearheads = replaceEvents ? null : deriveSpearheadStatesFromEvents(events);
 
   return migrateSession({
     ...mergeSharedFields(local, {
@@ -382,7 +392,7 @@ export function mergeSessionFromRemote(
       matchFinished,
       matchTimer: matchFinished ? endMatchClock(rawTimer) : rawTimer,
     }),
-    tttGrid: mergeArenaGrid(local.tttGrid, remote.tttGrid, preferLocalShared),
+    arenaGrid: mergeArenaGrid(local.arenaGrid, remote.arenaGrid, preferLocalShared),
     // Keep local clock while we have in-flight writes — remote timer echoes from gear
     // patches used to reset prep/host and disable Start Match.
     matchTimer: matchFinished
@@ -394,7 +404,7 @@ export function mergeSessionFromRemote(
     totalPoints: sumEventPoints(events),
     staffStates:
       derivedStaff ??
-      mergeBooleanRack(local.staffStates, remote.staffStates, 4, preferLocalCourtGear),
+      mergeBooleanRack(local.staffStates, remote.staffStates, STAFF_RACK_SIZE, preferLocalCourtGear),
     spearheadStates:
       derivedSpearheads ??
       mergeBooleanRack(
@@ -406,17 +416,23 @@ export function mergeSessionFromRemote(
     forestBlocks: mergeForestBlocks(
       local.forestBlocks,
       remote.forestBlocks,
-      events,
+      replaceEvents ? [] : events,
       preferLocalCourtGear,
     ),
-    notes: remote.notes.length > local.notes.length ? remote.notes : local.notes,
+    notes: preferLocalShared
+      ? local.notes
+      : remote.notes.length > local.notes.length
+        ? remote.notes
+        : local.notes,
     team: local.team ?? remote.team,
     university: local.university ?? remote.university,
     robot1: local.robot1 ?? remote.robot1,
     robot2: local.robot2 ?? remote.robot2,
     matchLabel: remote.matchLabel ?? local.matchLabel,
     opponentTeam: remote.opponentTeam ?? local.opponentTeam,
-    opponentScore: remote.opponentScore ?? local.opponentScore,
+    opponentScore: preferLocalShared
+      ? local.opponentScore
+      : (remote.opponentScore ?? local.opponentScore),
     recorders: mergedRecorders,
     matchFinished,
     mode: preferLocalShared
@@ -432,7 +448,7 @@ export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: Mat
   const matchFinished = remote.matchFinished || _local.matchFinished;
   return migrateSession({
     ...remote,
-    tttGrid: mergeArenaGrid(_local.tttGrid, remote.tttGrid, false),
+    arenaGrid: mergeArenaGrid(_local.arenaGrid, remote.arenaGrid, false),
     recorders: getSessionRecorderNames(remote),
     matchFinished,
     matchTimer: matchFinished ? endMatchClock(remote.matchTimer) : remote.matchTimer,
@@ -469,10 +485,6 @@ export function isMatchClockActiveForMatch(
   }
   return false;
 }
-
-/** Shown when a second recorder tries to claim the open court after match phase has begun. */
-export const MATCH_JOIN_CLOSED_MESSAGE =
-  UI.joinClosed;
 
 /** True once live match phase has begun or the 3-minute clock has run on this court row. */
 export function isMatchJoinClosed(session: MatchSession): boolean {
@@ -520,7 +532,7 @@ export function getLateJoinBlockReason(
   if (options.controlledSessionId && options.controlledSessionId === options.targetSessionId) {
     return null;
   }
-  return MATCH_JOIN_CLOSED_MESSAGE;
+  return UI.joinClosed;
 }
 
 /**

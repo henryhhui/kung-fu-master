@@ -14,7 +14,7 @@ export interface ArenaCell {
   label: string;
   row: 1 | 2 | 3;
   points: number;
-  index: number; // 0–8 index into tttGrid
+  index: number; // 0–8 index into arenaGrid
 }
 
 export const ARENA_CELLS: ArenaCell[] = [

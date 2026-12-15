@@ -34,9 +34,9 @@ export interface MatchTimerState {
   shared: TimerSlice;
   red: TimerSlice;
   blue: TimerSlice;
-  /** Epoch ms when red court first picked a team (legacy; host uses session createdAt). */
+  /** When red first picked a team. Host fallback is session createdAt. */
   redTeamSelectedAt?: number;
-  /** Epoch ms when blue court first picked a team (legacy; host uses session createdAt). */
+  /** When blue first picked a team. Host fallback is session createdAt. */
   blueTeamSelectedAt?: number;
 }
 

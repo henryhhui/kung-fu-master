@@ -343,17 +343,17 @@
   }
 
   /*
-   * Login frame — left brand / right form.
+   * Start/join frame — left brand / right form.
    * Locks to dynamic viewport height; main scrolls only if content cannot fit.
    */
-  .login-frame {
-    --login-pad-y: clamp(0.35rem, 1.2dvh, 0.85rem);
-    --login-pad-x: clamp(0.75rem, 2.5vw, 1.75rem);
-    --login-gap: clamp(0.85rem, 3vw, 2.5rem);
-    --login-form-gap: clamp(0.45rem, 1.2dvh, 0.75rem);
-    --login-form-pad: clamp(0.65rem, 1.6dvh, 1rem);
-    --login-input-h: clamp(2rem, 4.5dvh, 2.5rem);
-    --login-art-h: clamp(4.25rem, 16dvh, 9rem);
+  .session-entry-frame {
+    --session-entry-pad-y: clamp(0.35rem, 1.2dvh, 0.85rem);
+    --session-entry-pad-x: clamp(0.75rem, 2.5vw, 1.75rem);
+    --session-entry-gap: clamp(0.85rem, 3vw, 2.5rem);
+    --session-entry-form-gap: clamp(0.45rem, 1.2dvh, 0.75rem);
+    --session-entry-form-pad: clamp(0.65rem, 1.6dvh, 1rem);
+    --session-entry-input-h: clamp(2rem, 4.5dvh, 2.5rem);
+    --session-entry-art-h: clamp(4.25rem, 16dvh, 9rem);
 
     @apply w-full max-w-full text-foreground flex flex-col;
     height: 100dvh;
@@ -361,118 +361,118 @@
     overflow: hidden;
   }
 
-  .login-frame-header {
+  .session-entry-frame-header {
     @apply shrink-0 flex items-center justify-between gap-2.5 border-b border-border/40 bg-white/40 backdrop-blur-md;
     height: clamp(2.5rem, 5.5dvh, 3.25rem);
-    padding-inline: var(--login-pad-x);
+    padding-inline: var(--session-entry-pad-x);
   }
 
-  .login-header-logo {
+  .session-entry-header-logo {
     @apply w-auto shrink-0;
     height: clamp(1.6rem, 3.8dvh, 2.15rem);
   }
 
-  .login-frame-main {
+  .session-entry-frame-main {
     @apply flex-1 min-h-0 flex items-center justify-center overflow-x-hidden overflow-y-auto;
-    padding: var(--login-pad-y) var(--login-pad-x);
+    padding: var(--session-entry-pad-y) var(--session-entry-pad-x);
   }
 
-  .login-frame-grid {
+  .session-entry-frame-grid {
     @apply w-full grid items-center;
     max-width: min(56rem, 100%);
-    gap: var(--login-gap);
+    gap: var(--session-entry-gap);
     grid-template-columns: 1fr;
   }
 
   @media (min-width: 900px) {
-    .login-frame-grid {
+    .session-entry-frame-grid {
       grid-template-columns: minmax(0, 1.15fr) minmax(17.5rem, 22rem);
     }
   }
 
-  .login-brand {
+  .session-entry-brand {
     @apply flex flex-col items-center text-center min-w-0;
     gap: clamp(0.4rem, 1.5dvh, 1rem);
   }
 
   @media (min-width: 900px) {
-    .login-brand {
+    .session-entry-brand {
       @apply items-start text-left;
     }
   }
 
-  .login-brand-art {
+  .session-entry-brand-art {
     @apply w-auto max-w-full drop-shadow-sm;
-    height: var(--login-art-h);
+    height: var(--session-entry-art-h);
   }
 
-  .login-brand-copy {
+  .session-entry-brand-copy {
     @apply space-y-1;
   }
 
-  .login-brand-title {
+  .session-entry-brand-title {
     font-size: clamp(1.55rem, 3.8dvh + 0.55vw, 2.75rem) !important;
     line-height: 1.05 !important;
   }
 
-  .login-brand-sub {
+  .session-entry-brand-sub {
     font-size: clamp(0.9rem, 1.8dvh + 0.3vw, 1.25rem) !important;
     line-height: 1.25 !important;
   }
 
-  .login-form-shell {
+  .session-entry-form-shell {
     @apply w-full max-w-[22rem] mx-auto min-w-0 overflow-hidden;
   }
 
   @media (min-width: 900px) {
-    .login-form-shell {
+    .session-entry-form-shell {
       @apply max-w-none mx-0;
     }
   }
 
-  .login-form {
+  .session-entry-form {
     @apply flex flex-col;
-    gap: var(--login-form-gap);
-    padding: var(--login-form-pad);
+    gap: var(--session-entry-form-gap);
+    padding: var(--session-entry-form-pad);
   }
 
-  .login-intent {
+  .session-entry-intent {
     @apply grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-white/45 border border-border/70 backdrop-blur-md;
   }
 
-  .login-intent-btn {
+  .session-entry-intent-btn {
     @apply flex items-center justify-center gap-1.5 text-[10px] leading-tight tracking-[0.015em] font-sans font-semibold rounded-md transition-colors text-muted-foreground hover:bg-white/70 hover:text-foreground;
     min-height: clamp(1.85rem, 4dvh, 2.25rem);
   }
 
-  .login-intent-btn-active {
+  .session-entry-intent-btn-active {
     @apply bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground;
   }
 
-  .login-field {
+  .session-entry-field {
     @apply flex flex-col gap-1;
   }
 
-  .login-field-icon {
+  .session-entry-field-icon {
     @apply absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none;
   }
 
-  .login-input {
+  .session-entry-input {
     @apply w-full;
-    height: var(--login-input-h);
+    height: var(--session-entry-input-h);
   }
 
-  .login-submit {
+  .session-entry-submit {
     @apply w-full rounded-xl bg-primary text-primary-foreground font-bold text-xs leading-snug font-sans flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors;
     height: clamp(2.25rem, 5dvh, 2.75rem);
     margin-top: clamp(0.1rem, 0.5dvh, 0.25rem);
   }
 
   @media (max-height: 720px) {
-    .login-frame {
-      --login-art-h: clamp(3.5rem, 12dvh, 5.75rem);
-      --login-form-gap: clamp(0.35rem, 1dvh, 0.55rem);
-      --login-form-pad: clamp(0.55rem, 1.3dvh, 0.8rem);
+    .session-entry-frame {
+      --session-entry-art-h: clamp(3.5rem, 12dvh, 5.75rem);
+      --session-entry-form-gap: clamp(0.35rem, 1dvh, 0.55rem);
+      --session-entry-form-pad: clamp(0.55rem, 1.3dvh, 0.8rem);
     }
   }
 

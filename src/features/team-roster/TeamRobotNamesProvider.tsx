@@ -13,6 +13,7 @@ import {
 } from "@/features/team-roster/teamRobotNames";
 import { isSupabaseEnabled } from "@/lib/supabaseConfig";
 import { supabase } from "@/lib/supabaseClient";
+import { UI } from "@/lib/uiCopy";
 
 interface TeamRobotNamesContextValue {
   loading: boolean;
@@ -73,7 +74,7 @@ export function TeamRobotNamesProvider({ children }: { children: ReactNode }) {
     setRevision((value) => value + 1);
 
     if (!isSupabaseEnabled()) {
-      throw new Error("Cloud database not configured.");
+      throw new Error(UI.cloudNotConfigured);
     }
 
     const { error: upsertError } = await supabase

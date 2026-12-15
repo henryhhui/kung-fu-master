@@ -5,7 +5,6 @@
 export const ZONE2_SETUP_PHASE_LABEL = "1-Min Setup";
 export const ZONE2_SETUP_ENDED_LABEL = "Setup ended";
 export const ZONE2_SETUP_MODE_BADGE = "Setup";
-export const ZONE2_SETUP_TEAM_REQUIRED = "Select a team";
 
 /** Catalog page — short placement notes. */
 export const ZONE2_PLACEMENT_RULES_TITLE = "Placement rules";

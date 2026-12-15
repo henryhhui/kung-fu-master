@@ -1,5 +1,7 @@
 /**
- * Per-team R1/R2 robot name overrides — DB row types and mappers.
+ * Per-team R1/R2 robot name overrides.
+ * Maps TeamRobotNames (camelCase) ↔ public.team_robot_names (snake_case).
+ * Schema: supabase/setup-complete.sql
  */
 
 import { SUPABASE_TEAM_ROBOT_NAMES_TABLE } from "@/lib/supabaseConfig";
@@ -24,10 +26,10 @@ export type RobotNameOverrideMap = Record<string, { robot1: string; robot2: stri
 
 export function mapTeamRobotNamesRow(row: Record<string, unknown>): TeamRobotNames {
   return {
-    teamValue: String(row.team_value ?? row.teamValue ?? ""),
+    teamValue: String(row.team_value ?? ""),
     robot1: String(row.robot1 ?? "R1"),
     robot2: String(row.robot2 ?? "R2"),
-    updatedAt: String(row.updated_at ?? row.updatedAt ?? new Date().toISOString()),
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
   };
 }
 

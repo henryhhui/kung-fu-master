@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { BarChart2, Check, Copy, LogIn, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BarChart2, Check, Copy, Hash, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CloudSyncBadge } from "@/components/layout/CloudSyncBadge";
 import type { SyncStatus } from "@/features/match-session/useMatchSession";
@@ -275,8 +275,8 @@ export function DashboardHeader({
               disabled={joinBusy || (!joinInput.trim() && !activeSession.matchId)}
               className="btn-glass disabled:opacity-40 shrink-0"
             >
-              <LogIn className="h-3 w-3" />
-              <span className="hidden @[24rem]:inline">Join</span>
+              <Hash className="h-3 w-3" />
+              <span className="hidden @[24rem]:inline">{UI.join}</span>
             </button>
           </form>
         </div>
@@ -292,7 +292,7 @@ export function DashboardHeader({
           </button>
           <button type="button" onClick={onReset} className="btn-glass-danger-labeled shrink-0">
             <Trash2 className="h-3 w-3" />
-            <span>Reset</span>
+            <span>{UI.reset}</span>
           </button>
         </div>
       </div>

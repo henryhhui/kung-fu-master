@@ -13,7 +13,7 @@ import { sessionHasTeam } from "@/features/game-rules/teamRoster";
 import { MatchScoreboard } from "@/features/dashboard/components/MatchScoreboard";
 import { MatchTimerPanel } from "@/features/dashboard/components/MatchTimerPanel";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { LoginPage } from "@/pages/LoginPage";
+import { StartJoinPage } from "@/pages/StartJoinPage";
 import {
   describeArenaKfsEntry,
   describeArenaPlace,
@@ -63,7 +63,7 @@ import {
   mergeArenaGrids,
 } from "@/features/match/storage";
 import { formatRecorderDisplay } from "@/features/match/recorders";
-import { getRecorderProfile, isRecorderVerified } from "@/lib/recorderProfile";
+import { getRecorderProfile, hasRecorderProfile } from "@/lib/recorderProfile";
 import { getPersistedSessionRestoreId } from "@/lib/activeSessionStorage";
 import type { MatchTimerState } from "@/features/match-timer/matchTimerState";
 import { computeSliceRemaining, endMatchClock, isWithinMatchGameTime, resetMatchTimerState, resolveMatchTimerHost } from "@/features/match-timer/matchTimerState";
@@ -240,8 +240,8 @@ export default function DashboardPage() {
   // Zone 3 is shared — union both court rows so a lagging row still shows the other's placements.
   // Prefer the controlled row when present so our pokes/clears are not refilled from a stale sibling.
   const arenaGrid = mergeArenaGrids(
-    (controlledSession ?? activeSession)?.tttGrid,
-    opponentCourtSession?.tttGrid,
+    (controlledSession ?? activeSession)?.arenaGrid,
+    opponentCourtSession?.arenaGrid,
     Boolean(controlledSession),
   );
   const kfmWinner = detectKungFuMasterWin(arenaGrid);
@@ -455,7 +455,7 @@ export default function DashboardPage() {
         const kfmEvent = describeKfmWin(winner);
         applyWritablePatch(
           {
-            tttGrid: newGrid,
+            arenaGrid: newGrid,
             matchFinished: true,
             matchTimer: matchTimerState ? endMatchClock(matchTimerState) : undefined,
           },
@@ -466,7 +466,7 @@ export default function DashboardPage() {
         );
       } else {
         applyWritablePatch(
-          { tttGrid: newGrid },
+          { arenaGrid: newGrid },
           [{ matchTime, type: placeEvent.type, description: placeEvent.text, points: placeEvent.points }],
         );
       }
@@ -475,7 +475,7 @@ export default function DashboardPage() {
       newGrid[cellIndex] = null;
       const pokeEvent = describeArenaPoke(cell.label, cell.points);
       applyWritablePatch(
-        { tttGrid: newGrid },
+        { arenaGrid: newGrid },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
       );
     } else if (currentOccupant !== null && currentOccupant !== controlCourt) {
@@ -494,7 +494,7 @@ export default function DashboardPage() {
 
       // Always mirror the victim log onto the sibling court row when paired (blue ↔ red).
       applyWritablePatch(
-        { tttGrid: newGrid, ...(staffIndex >= 0 ? { staffStates: newStaff } : {}) },
+        { arenaGrid: newGrid, ...(staffIndex >= 0 ? { staffStates: newStaff } : {}) },
         [{ matchTime, type: pokeEvent.type, description: pokeEvent.text, points: pokeEvent.points }],
         {
           siblingLogEvents: [
@@ -579,18 +579,17 @@ export default function DashboardPage() {
     }
     return map;
   }, [historySessions]);
-  const recorderVerified = isRecorderVerified();
-  const showLogin =
-    !recorderVerified || (!activeSession && sessionBootstrapComplete);
+  const hasSavedRecorder = hasRecorderProfile();
+  const showStartJoin =
+    !hasSavedRecorder || (!activeSession && sessionBootstrapComplete);
 
-  if (showLogin) {
+  if (showStartJoin) {
     return (
-      <LoginPage
+      <StartJoinPage
         basePath={basePath}
         syncStatus={syncStatus}
         syncHint={syncHint}
         isCloudEnabled={isCloudEnabled}
-        skipAccessCode={recorderVerified}
         onComplete={async ({ recorder, court, matchId, mode }) => {
           if (matchId) {
             const result = await joinMatch(matchId, court, recorder);

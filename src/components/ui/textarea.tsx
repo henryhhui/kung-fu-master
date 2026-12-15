@@ -1,4 +1,4 @@
-/** shadcn/ui Textarea — field tactics notes input on the dashboard. */
+/** Shared notes textarea (dashboard, summary, team planner). */
 import * as React from "react"
 
 import { cn } from "@/lib/utils"

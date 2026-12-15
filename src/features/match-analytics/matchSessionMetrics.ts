@@ -168,7 +168,7 @@ export function computeMatchSessionMetrics(session: MatchSession): MatchSessionM
     arenaPlacementsRed: events.filter(
       (event) => isArenaPlaceEvent(event.type) && event.type.startsWith("Z3_RED_"),
     ).length,
-    kungFuMasterWinner: detectKungFuMasterWin(session.tttGrid ?? []),
+    kungFuMasterWinner: detectKungFuMasterWin(session.arenaGrid ?? []),
     forestLayoutKey: buildForestLayoutKey(session),
     equipmentStatsLabel: buildEquipmentStatsLabel(session, weaponAssemblyEvents.length),
     spearheadsTaken: (session.spearheadStates ?? [])

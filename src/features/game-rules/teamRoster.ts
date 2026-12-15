@@ -89,8 +89,6 @@ export const COMPETITION_TEAMS: TeamRosterEntry[] = [
   entry("Vietnam", "🇻🇳"),
 ];
 
-export const DEFAULT_TEAM = PRIORITY_TEAM_VALUES[0];
-
 export function findTeam(value: string | undefined): TeamRosterEntry | undefined {
   if (!value) return undefined;
   const base = COMPETITION_TEAMS.find((team) => team.value === value);
@@ -109,27 +107,12 @@ export function formatTeamPickerLabel(team: TeamRosterEntry): string {
   return `${team.flag} ${team.label}`;
 }
 
-/** Dropdown label from a stored team value (falls back to plain text). */
-export function formatTeamPickerLabelFromValue(value: string | undefined): string {
-  const team = findTeam(value);
-  if (team) return formatTeamPickerLabel(team);
-  return formatTeamLabel(value);
-}
-
 /** Compact scoreboard label without flag. */
 export function formatTeamShortLabel(value: string | undefined): string {
   if (!value?.trim()) return "TBD";
   const team = findTeam(value);
   if (!team) return value.split(" - ").pop() ?? value;
   return team.shortName;
-}
-
-/** Compact scoreboard label with country flag (e.g. 🇭🇰 HKU). */
-export function formatTeamShortLabelWithFlag(value: string | undefined): string {
-  if (!value?.trim()) return "TBD";
-  const team = findTeam(value);
-  if (!team) return formatTeamShortLabel(value);
-  return `${team.flag} ${team.shortName}`;
 }
 
 export function teamSelectPayload(value: string) {
@@ -140,19 +123,6 @@ export function teamSelectPayload(value: string) {
     robot1: roster?.robot1 ?? "R1",
     robot2: roster?.robot2 ?? "R2",
   };
-}
-
-/** Region / institution code for filters — works with legacy rows that stored full team name. */
-export function getSessionInstitution(session?: {
-  team?: string;
-  university?: string;
-}): string | undefined {
-  const name = session?.team ?? session?.university;
-  if (!name?.trim()) return undefined;
-  const roster = findTeam(name);
-  if (roster) return roster.uni;
-  if (session?.university && !session.university.includes(" - ")) return session.university;
-  return name.split(" - ")[0]?.trim();
 }
 
 /** Full team label for display and summary filters. */

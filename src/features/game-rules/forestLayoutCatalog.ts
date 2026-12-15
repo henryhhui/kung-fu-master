@@ -41,15 +41,6 @@ export function blocksToSignature(types: readonly (ScrollType | null)[]): string
   return types.map((type) => scrollToChar(type)).join("");
 }
 
-export function signatureToBlocks(signature: string): ScrollType[] {
-  return signature.split("").map((char) => {
-    if (char === "1") return "r1";
-    if (char === "2") return "r2";
-    if (char === "F") return "fake";
-    return null;
-  });
-}
-
 export function formatForestLayoutId(index: number): string {
   return `Z2-${String(index).padStart(5, "0")}`;
 }
@@ -68,11 +59,9 @@ export function randomForestLayoutCatalogId(): string {
   return formatForestLayoutId(index);
 }
 
-/** Parse catalog or custom ID (Z2-00001 or Z2-C-0001). */
+/** Normalize a catalog ID string to `Z2-#####`, or null if invalid. */
 export function parseAnyForestLayoutId(raw: string): string | null {
-  const trimmed = raw.trim().toUpperCase();
-  if (/^Z2-C-\d{1,4}$/.test(trimmed)) return trimmed;
-  const index = parseForestLayoutId(trimmed);
+  const index = parseForestLayoutId(raw);
   if (index) return formatForestLayoutId(index);
   return null;
 }
@@ -158,13 +147,7 @@ export function getForestLayoutCatalog(): ForestLayoutCatalog {
 
 export function getForestLayoutById(id: string): ForestLayoutCatalogEntry | null {
   const normalized = id.trim().toUpperCase();
-  const custom = getCustomLayouts().entries.find((entry) => entry.id === normalized);
-  if (custom) return custom;
   return getForestLayoutCatalog().byId.get(normalized) ?? null;
-}
-
-export function getForestLayoutByIndex(index: number): ForestLayoutCatalogEntry | null {
-  return getForestLayoutCatalog().entries[index - 1] ?? null;
 }
 
 /** Whether blocks satisfy setup quotas and placement rules. */
@@ -208,32 +191,7 @@ export function resolveForestLayoutId(blocks: ForestBlock[]): string | null {
   const types = forestBlocksToTypes(blocks);
   if (!isValidForestLayout(types)) return null;
   const signature = blocksToSignature(types);
-  const custom = getCustomLayouts().bySignature.get(signature);
-  if (custom) return custom.id;
   return getForestLayoutCatalog().bySignature.get(signature)?.id ?? null;
-}
-
-// ── Custom layouts (in-memory session cache) — for layouts missing from generated catalog ──
-
-let customEntries: ForestLayoutCatalogEntry[] = [];
-
-interface CustomLayoutStore {
-  bySignature: Map<string, ForestLayoutCatalogEntry>;
-  entries: ForestLayoutCatalogEntry[];
-}
-
-function loadCustomLayoutsRaw(): ForestLayoutCatalogEntry[] {
-  return customEntries;
-}
-
-let customCache: CustomLayoutStore | null = null;
-
-export function getCustomLayouts(): CustomLayoutStore {
-  if (customCache) return customCache;
-  const entries = loadCustomLayoutsRaw();
-  const bySignature = new Map(entries.map((entry) => [entry.signature, entry]));
-  customCache = { entries, bySignature };
-  return customCache;
 }
 
 /** Compact legend for tooltips, e.g. "B1:R1 B4:R2 B7:Fake" */
