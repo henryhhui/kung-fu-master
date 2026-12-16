@@ -48,5 +48,4 @@ coverage
 artifacts
 
 # Cursor / agent tooling leftovers (not part of the app)
-.github/modernize
 .github/modernize/

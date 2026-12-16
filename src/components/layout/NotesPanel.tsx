@@ -9,9 +9,9 @@ import { cn } from "@/lib/utils";
 import { UI } from "@/lib/uiCopy";
 
 /** Mono note typography — use on every notepad surface. */
-export const NOTES_FONT_CLASS = "font-mono type-body leading-relaxed";
+const NOTES_FONT_CLASS = "font-mono type-body leading-relaxed";
 
-export const NOTES_TEXTAREA_CLASS = cn(
+const NOTES_TEXTAREA_CLASS = cn(
   NOTES_FONT_CLASS,
   "w-full resize-none border-0 p-3 focus-visible:ring-0 rounded-none bg-transparent shadow-none",
   "placeholder:text-muted-foreground/45 text-foreground",

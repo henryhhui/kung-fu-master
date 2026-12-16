@@ -164,7 +164,7 @@ function useMatchSessionState() {
       let error: { message: string } | null = null;
 
       if (mode === "timer") {
-        // Same pattern as the clock feel: tiny patch, not a full-row upsert.
+        // Update clock columns only; insert the row if it does not exist yet.
         const result = await supabase
           .from(SUPABASE_TABLE)
           .update({
@@ -180,8 +180,7 @@ function useMatchSessionState() {
           error = created.error;
         }
       } else if (mode === "live") {
-        // Court-local gear / events only — never touch match_timer or arena_grid here.
-        // (Zone 2 clicks were stomping the timer and disabling Start / host control.)
+        // Court-local gear / events only — never write match_timer or arena_grid here.
         const result = await supabase
           .from(SUPABASE_TABLE)
           .update({
@@ -214,6 +213,7 @@ function useMatchSessionState() {
             total_points: row.total_points,
             arena_grid: row.arena_grid,
             match_finished: row.match_finished,
+            ...(session.matchFinished ? { match_timer: row.match_timer } : {}),
             notes: row.notes,
             mode: row.mode,
             opponent_score: row.opponent_score,
@@ -256,8 +256,7 @@ function useMatchSessionState() {
     if (!shouldPersistSessionToCloud(sibling, sessionsRef.current)) return;
 
     const siblingId = buildRecorderRowId(session.matchId, oppositeCourt(session.court));
-    // Do NOT patch arena_grid here — a stale writer grid was overwriting the other court's
-    // placements on every timer tick / mode sync. Arena stays in sync via dual-row writes.
+    // Do not patch arena_grid on timer/mode sync — arena stays in sync via dual-row writes.
     const sharedPatch = {
       match_finished: session.matchFinished,
       match_timer: session.matchTimer,
@@ -353,7 +352,7 @@ function useMatchSessionState() {
         persistMode: nextPersistMode,
       });
       if (persistTimerRef.current != null) clearTimeout(persistTimerRef.current);
-      // Interactive (zone buttons): flush ASAP. Normal (notes/team): short coalesce.
+      // Zone actions flush on the next turn. Notes and team fields coalesce briefly.
       const delayMs = nextPriority === "interactive" ? 0 : 40;
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null;
@@ -409,6 +408,27 @@ function useMatchSessionState() {
         "postgres_changes",
         { event: "*", schema: "public", table: SUPABASE_TABLE },
         (payload) => {
+          if (payload.eventType === "DELETE") {
+            const deletedId = String((payload.old as { id?: string } | null)?.id ?? "");
+            if (!deletedId) return;
+            pendingPersistRef.current.delete(deletedId);
+            setSessions((previous) => {
+              const next = previous.filter((session) => session.id !== deletedId);
+              sessionsRef.current = next;
+              return next;
+            });
+            if (activeSessionRef.current?.id === deletedId) {
+              activeSessionRef.current = null;
+              setActiveSession(null);
+              persistActiveSessionId(null);
+            }
+            if (getPersistedControlledSessionId() === deletedId) {
+              persistControlledSessionId(null);
+              setControlledSessionId(null);
+            }
+            return;
+          }
+
           const row = (payload.new ?? payload.old) as Record<string, unknown> | null;
           if (!row?.id) return;
 
@@ -441,6 +461,7 @@ function useMatchSessionState() {
             if (mergedIncoming.id === current.id) {
               activeSessionRef.current = mergedIncoming;
               setActiveSession(mergedIncoming);
+              sessionsRef.current = next;
               return next;
             }
 
@@ -480,8 +501,14 @@ function useMatchSessionState() {
               };
               activeSessionRef.current = withOpponent;
               setActiveSession(withOpponent);
+              const synced = next.map((entry) =>
+                entry.id === withOpponent.id ? withOpponent : entry,
+              );
+              sessionsRef.current = synced;
+              return synced;
             }
 
+            sessionsRef.current = next;
             return next;
           });
         },
@@ -524,9 +551,8 @@ function useMatchSessionState() {
         eventsReplaceUntilAckRef.current.set(updated.id, writeSeq);
       }
 
-      // Same-court peers: union events/gear with anything realtime already merged in,
-      // otherwise a fast local click replaces the row and drops the other recorder's log.
-      // Reset passes replace:true so cleared logs/gear are not re-unioned from existing.
+      // Same-court peers: union events/gear with realtime merges so a fast click does not
+      // drop the other recorder's log. Reset uses replace:true to keep clears.
       const existing = sessionsRef.current.find((entry) => entry.id === updated.id);
       const nextSession =
         options?.replace || !existing
@@ -537,7 +563,7 @@ function useMatchSessionState() {
             });
 
       const nextSessions = upsertSessionsList(sessionsRef.current, nextSession);
-      // Keep ref in sync immediately so back-to-back updates don't overwrite each other.
+      // Update the ref immediately so consecutive writes do not overwrite each other.
       sessionsRef.current = nextSessions;
       setSessions(nextSessions);
 
@@ -563,7 +589,7 @@ function useMatchSessionState() {
 
       if (isSupabaseEnabled()) {
         const priority = options?.priority ?? "normal";
-        // Timer uses a dedicated immediate patch (matches the snappy clock feel).
+        // Timer writes use an immediate patch so the clock stays in sync.
         if (options?.persistMode === "timer") {
           void persistSessionRemote(nextSession, { mode: "timer" }).then((result) => {
             if (result.ok) {
@@ -838,7 +864,12 @@ function useMatchSessionState() {
   );
 
   const deleteSession = useCallback(async (id: string) => {
-    setSessions((previous) => previous.filter((session) => session.id !== id));
+    pendingPersistRef.current.delete(id);
+    setSessions((previous) => {
+      const next = previous.filter((session) => session.id !== id);
+      sessionsRef.current = next;
+      return next;
+    });
 
     if (isSupabaseEnabled()) {
       await supabase.from(SUPABASE_TABLE).delete().eq("id", id);
@@ -1073,7 +1104,7 @@ function useMatchSessionState() {
         matchFinished: true,
         matchTimer: stoppedTimer,
       },
-      { syncShared: true, priority: "interactive" },
+      { syncShared: true, priority: "interactive", persistMode: "timer" },
     );
 
     // Keep the sibling court row stopped locally too (cloud mirror is async).
@@ -1085,7 +1116,7 @@ function useMatchSessionState() {
           matchFinished: true,
           matchTimer: endMatchClock(sibling.matchTimer),
         },
-        { syncShared: false, priority: "interactive", persistMode: "live-shared" },
+        { syncShared: false, priority: "interactive", persistMode: "timer" },
       );
     }
   }, [updateActiveSession]);
@@ -1236,7 +1267,7 @@ function useMatchSessionState() {
 
   /**
    * Clear match progress while keeping the same session identity/match linkage.
-   * Used by dashboard "Reset" action for fast retry of the same match slot.
+   * Used by the dashboard Reset action to clear progress on the same match id.
    * Clears both courts when paired so shared arena/timer and the full page UI reset.
    */
   const resetSessionData = useCallback(() => {

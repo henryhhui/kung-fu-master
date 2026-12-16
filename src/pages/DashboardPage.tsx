@@ -299,7 +299,7 @@ export default function DashboardPage() {
   }, [controlledSession?.id, controlledSession?.events, activeSession?.id, activeSession?.events]);
 
   useEffect(() => {
-    // Safety net: if any state path produces a KFM board, always stop the match clock.
+    // Kung Fu Master win always stops the match clock.
     if (kfmWinner && !matchFinished) {
       finishMatch();
     }

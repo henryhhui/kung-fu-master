@@ -1,7 +1,7 @@
 /**
  * Per-team R1/R2 robot name overrides.
  * Maps TeamRobotNames (camelCase) ↔ public.team_robot_names (snake_case).
- * Schema: supabase/setup-complete.sql
+ * Column names follow supabase/setup-complete.sql.
  */
 
 import { SUPABASE_TEAM_ROBOT_NAMES_TABLE } from "@/lib/supabaseConfig";
@@ -14,7 +14,7 @@ export interface TeamRobotNames {
 }
 
 /** Postgres row for public.team_robot_names. */
-export interface TeamRobotNamesRow {
+interface TeamRobotNamesRow {
   team_value: string;
   robot1: string;
   robot2: string;

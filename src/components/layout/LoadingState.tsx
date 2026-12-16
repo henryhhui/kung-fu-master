@@ -35,7 +35,7 @@ export function LoadingState({
       <div className="flex items-center gap-3">
         {showLogo && (
           <img
-            src={`${basePath}hku-robocon-logo-01.png`}
+            src={`${basePath}hku-crest.png`}
             alt=""
             className="h-9 w-auto opacity-85 shrink-0"
           />

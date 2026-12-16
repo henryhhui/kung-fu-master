@@ -132,7 +132,7 @@ export function useSyncedMatchTimer({
   }, [timerState, canControl, isPrepPhase, publish]);
 
   const resetTimers = useCallback(() => {
-    if (!timerState || !isHost || matchFinished) return;
+    if (!timerState || !canControl || matchFinished) return;
     publish({
       ...timerState,
       isPrepPhase: true,
@@ -163,7 +163,7 @@ export function useSyncedMatchTimer({
         anchorRemaining: MATCH_DURATION_SECONDS,
       },
     });
-  }, [timerState, isHost, matchFinished, publish]);
+  }, [timerState, canControl, matchFinished, publish]);
 
   const setPrepPhase = useCallback(
     (enabled: boolean) => {

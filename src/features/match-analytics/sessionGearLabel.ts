@@ -9,7 +9,7 @@ import {
   isWeaponAssemblyEvent,
 } from "@/features/match/events/matchEvents";
 
-export interface SessionGearSummary {
+interface SessionGearSummary {
   spearheads: string;
   spearheadIds: string[];
   spearheadCount: number;
@@ -81,7 +81,9 @@ function spearheadIdsFromEvents(session: MatchSession): string[] {
 }
 
 function quickSpearheadPickupCount(session: MatchSession): number {
-  return (session.events ?? []).filter((event) => event.type === "Z1_SPEAR_PICKUP_QUICK").length;
+  return (session.events ?? []).filter((event) =>
+    event.type.startsWith("Z1_SPEAR_PICKUP_QUICK"),
+  ).length;
 }
 
 export function buildSessionGearSummary(session: MatchSession): SessionGearSummary {

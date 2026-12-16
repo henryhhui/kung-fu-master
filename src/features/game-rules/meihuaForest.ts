@@ -10,7 +10,7 @@
 import type { CourtSide, ScrollType } from "@/features/match/types";
 
 /** Column order left→right — red IN 3,2,1 OUT; blue OUT 1,2,3 IN. */
-export function getForestColumnOrder(court: CourtSide): readonly [number, number, number] {
+function getForestColumnOrder(court: CourtSide): readonly [number, number, number] {
   return court === "red" ? [2, 1, 0] : [0, 1, 2];
 }
 
@@ -27,7 +27,7 @@ export function getForestBlockRenderOrder(court: CourtSide): number[] {
 }
 
 /** Interior blocks (0-indexed) where R1 scrolls cannot be placed — rulebook blocks 5 & 8. */
-export const INTERIOR_BLOCK_INDICES = new Set([4, 7]);
+const INTERIOR_BLOCK_INDICES = new Set([4, 7]);
 
 /** Entrance blocks where Fake KFS cannot be placed — rulebook blocks 1–3 (§3.3.5 / §4.1.4). */
 export const ENTRANCE_BLOCK_INDICES = new Set([0, 1, 2]);
@@ -38,17 +38,17 @@ export const R1_PATHWAY_BLOCK_INDICES: readonly number[] = Array.from({ length: 
 );
 
 /** §3.3.3 — R1 KFS only on pathway / boundary blocks (not interior 5 & 8). */
-export function canPlaceR1OnBlock(blockIndex: number): boolean {
+function canPlaceR1OnBlock(blockIndex: number): boolean {
   return !INTERIOR_BLOCK_INDICES.has(blockIndex);
 }
 
 /** §3.3.5 / §4.1.4 — Fake KFS not on entrance blocks 1–3. */
-export function canPlaceFakeOnBlock(blockIndex: number): boolean {
+function canPlaceFakeOnBlock(blockIndex: number): boolean {
   return !ENTRANCE_BLOCK_INDICES.has(blockIndex);
 }
 
 /** §3.3.4 — R2 KFS on any forest block. */
-export function canPlaceR2OnBlock(_blockIndex: number): boolean {
+function canPlaceR2OnBlock(_blockIndex: number): boolean {
   return true;
 }
 
@@ -68,10 +68,10 @@ export function getForestBlockColor(blockNumber: number): string {
 }
 
 /** Standard red for fake KFS on every court. */
-export const KFS_FAKE_COLOR = "rgb(239, 68, 68)"; // red-500
+const KFS_FAKE_COLOR = "rgb(239, 68, 68)"; // red-500
 
 /** Per-court KFS bar colours — high contrast pairs; readable beside white labels on green blocks. */
-export const KFS_PALETTE = {
+const KFS_PALETTE = {
   red: {
     r1: "rgb(239, 68, 68)", // red-500
     r2: "rgb(245, 158, 11)", // amber-500 — warm gold, distinct from R1
@@ -93,7 +93,7 @@ export function getForestScrollLabel(scrollType: ScrollType): string | null {
 }
 
 /** Indicator dot colour shown at the bottom of a block for its scroll type. */
-export function getScrollIndicatorColor(scrollType: ScrollType, court: CourtSide = "red"): string {
+function getScrollIndicatorColor(scrollType: ScrollType, court: CourtSide = "red"): string {
   if (!scrollType) return "transparent";
   if (scrollType === "fake") return KFS_PALETTE.red.fake;
   return KFS_PALETTE[court][scrollType];

@@ -38,7 +38,7 @@ function shortTeamName(value?: string) {
   return formatTeamShortLabel(value);
 }
 
-/** Score-card color bands — add a third court here when needed. */
+/** Score-card color bands by court. */
 const COURT_SCORE_ZONES: Record<
   CourtSide,
   {

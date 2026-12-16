@@ -1,5 +1,5 @@
 /**
- * Session database — browse, filter, and analyse saved match profiles.
+ * Session history — browse, filter, and review saved matches.
  */
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";

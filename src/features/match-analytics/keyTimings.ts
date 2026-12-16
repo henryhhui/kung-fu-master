@@ -13,9 +13,9 @@ import { computeMatchSessionMetrics, type MatchSessionMetrics } from "@/features
 
 export type TimingDisplayMode = "absolute" | "interval";
 
-export type KeyTimingZone = "Z1" | "Z2" | "Z3";
+type KeyTimingZone = "Z1" | "Z2" | "Z3";
 
-export interface KeyTimingDefinition {
+interface KeyTimingDefinition {
   id: string;
   /** Compact label for the timing strip */
   shortLabel: string;

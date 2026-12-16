@@ -2,7 +2,9 @@
   "name": "kung-fu-master",
   "version": "1.0.0",
   "description": "Kung Fu Master — ABU Robocon 2026 match recording and analytics",
+  "author": "Henry Hui",
   "license": "MIT",
+  "private": true,
   "type": "module",
   "engines": {
     "node": ">=20.11.0"

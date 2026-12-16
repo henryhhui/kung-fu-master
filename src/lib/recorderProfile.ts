@@ -5,7 +5,7 @@
 
 const RECORDER_STORAGE_KEY = "kfm_recorder_profile";
 
-export interface RecorderProfile {
+interface RecorderProfile {
   name: string;
 }
 

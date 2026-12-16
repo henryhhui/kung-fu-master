@@ -9,7 +9,7 @@ import { buildRecorderRowId, generateMatchId } from "@/features/match/ids";
 import { getSessionRecorderNames, normalizeRecorderNames } from "@/features/match/recorders";
 import type { ArenaTeam, CourtSide, ForestBlock, LoggingMode, MatchSession, TimeEvent } from "@/features/match/types";
 import { createDefaultMatchTimerState, endMatchClock, isMatchClockStarted, migrateMatchTimerState } from "@/features/match-timer/matchTimerState";
-import { isPrepCompleteEvent } from "@/features/match/events/matchEvents";
+import { isOpponentArenaPokeEvent, isPrepCompleteEvent } from "@/features/match/events/matchEvents";
 import { DEFAULT_LOGGING_MODE, normalizeLoggingMode } from "@/features/match/loggingMode";
 import { UI } from "@/lib/uiCopy";
 
@@ -31,8 +31,8 @@ function normalizeStaffStates(states?: boolean[]): boolean[] {
 
 function normalizeSpearheadStates(states?: boolean[]): boolean[] {
   if (states?.length === SPEARHEAD_RACK_SIZE) return states;
+  // Rows saved before the six-position rack stored four held slots.
   if (states?.length === 4) return [...states, false, false];
-  if (states?.length === 6) return states;
   return Array(SPEARHEAD_RACK_SIZE).fill(false);
 }
 
@@ -68,7 +68,7 @@ export function migrateSession(session: MatchSession): MatchSession {
   };
 }
 
-export interface CreateSessionOptions {
+interface CreateSessionOptions {
   court: CourtSide;
   existingSessions: MatchSession[];
   matchId?: string;
@@ -104,8 +104,10 @@ export function createSession(options: CreateSessionOptions): MatchSession {
   });
 }
 
-export const SHARED_MATCH_FIELDS = ["arenaGrid", "matchFinished", "matchTimer", "mode"] as const;
-export type SharedMatchFields = Pick<MatchSession, (typeof SHARED_MATCH_FIELDS)[number]>;
+export type SharedMatchFields = Pick<
+  MatchSession,
+  "arenaGrid" | "matchFinished" | "matchTimer" | "mode"
+>;
 
 export function pickSharedFields(session: MatchSession): SharedMatchFields {
   return {
@@ -184,7 +186,6 @@ function mergeArenaGrid(
     if (localCell === remoteCell) return localCell;
     if (preferLocalOnConflict) {
       // Local/writer wins on every conflict, including intentional null clears (pokes).
-      // Filling nulls from remote here was re-applying opponent KFS after a poke.
       return localCell;
     }
     // Soft union for display: fill empties from either side.
@@ -239,16 +240,31 @@ function mergeBooleanRack(
   });
 }
 
+function sortEventsForReplay(events: TimeEvent[]): TimeEvent[] {
+  return [...events].sort((a, b) => {
+    const aLogged = a.loggedAt ?? 0;
+    const bLogged = b.loggedAt ?? 0;
+    if (aLogged !== bLogged) return aLogged - bLogged;
+    if (a.matchTime !== b.matchTime) return a.matchTime - b.matchTime;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 /** Rebuild Zone 1 staff rack from the merged event log (multi-user safe). */
 function deriveStaffStatesFromEvents(events: TimeEvent[]): boolean[] | null {
   let touched = false;
   const states = Array(STAFF_RACK_SIZE).fill(false) as boolean[];
-  for (const event of events) {
+  const locked = new Set<number>();
+  for (const event of sortEventsForReplay(events)) {
     const type = event.type;
-    if (type === "Z1_STAFF_PICKUP_QUICK") {
+    const quickPickup = type.match(/^Z1_STAFF_PICKUP_QUICK(?:_S(\d+))?$/);
+    if (quickPickup) {
       touched = true;
-      const free = states.findIndex((picked) => !picked);
-      if (free >= 0) states[free] = true;
+      const index =
+        quickPickup[1] != null
+          ? Number(quickPickup[1]) - 1
+          : states.findIndex((picked) => !picked);
+      if (index >= 0 && index < states.length) states[index] = true;
       continue;
     }
     const pickup = type.match(/^Z1_STAFF_PICKUP_S(\d+)$/);
@@ -262,7 +278,19 @@ function deriveStaffStatesFromEvents(events: TimeEvent[]): boolean[] | null {
     if (returned) {
       touched = true;
       const index = Number(returned[1]) - 1;
-      if (index >= 0 && index < states.length) states[index] = false;
+      if (index >= 0 && index < states.length && !locked.has(index)) states[index] = false;
+      continue;
+    }
+    const assembled = type.match(/^Z1_WEAPON_ASSEMBLE_S(\d+)_SP(\d+)$/);
+    if (assembled) {
+      locked.add(Number(assembled[1]) - 1);
+      continue;
+    }
+    // Attacker poke consumes one held staff. The victim copy has negative points.
+    if (isOpponentArenaPokeEvent(type) && event.points === 0) {
+      touched = true;
+      const index = states.findIndex((held, slot) => held && !locked.has(slot));
+      if (index >= 0) states[index] = false;
     }
   }
   return touched ? states : null;
@@ -272,12 +300,16 @@ function deriveStaffStatesFromEvents(events: TimeEvent[]): boolean[] | null {
 function deriveSpearheadStatesFromEvents(events: TimeEvent[]): boolean[] | null {
   let touched = false;
   const states = Array(SPEARHEAD_RACK_SIZE).fill(false) as boolean[];
-  for (const event of events) {
+  for (const event of sortEventsForReplay(events)) {
     const type = event.type;
-    if (type === "Z1_SPEAR_PICKUP_QUICK") {
+    const quickPickup = type.match(/^Z1_SPEAR_PICKUP_QUICK(?:_SP(\d+))?$/);
+    if (quickPickup) {
       touched = true;
-      const free = states.findIndex((picked) => !picked);
-      if (free >= 0) states[free] = true;
+      const index =
+        quickPickup[1] != null
+          ? Number(quickPickup[1]) - 1
+          : states.findIndex((picked) => !picked);
+      if (index >= 0 && index < states.length) states[index] = true;
       continue;
     }
     const pickup = type.match(/^Z1_SPEAR_PICKUP_SP(\d+)$/);
@@ -311,7 +343,6 @@ function mergeForestBlocks(
     if (localBlock.kfsType !== remoteBlock.kfsType) {
       if (preferLocalOnConflict) {
         // Local/writer wins including intentional blank clears (R1→R2→F→blank loop).
-        // Filling null from remote was restoring Fake and making further taps look stuck.
         kfsType = localBlock.kfsType;
       } else if (localBlock.kfsType == null) {
         kfsType = remoteBlock.kfsType;
@@ -393,8 +424,7 @@ export function mergeSessionFromRemote(
       matchTimer: matchFinished ? endMatchClock(rawTimer) : rawTimer,
     }),
     arenaGrid: mergeArenaGrid(local.arenaGrid, remote.arenaGrid, preferLocalShared),
-    // Keep local clock while we have in-flight writes — remote timer echoes from gear
-    // patches used to reset prep/host and disable Start Match.
+    // Keep local clock while writes are in flight so remote timer echoes do not reset prep/host.
     matchTimer: matchFinished
       ? endMatchClock(rawTimer)
       : preferLocalShared
@@ -419,11 +449,7 @@ export function mergeSessionFromRemote(
       replaceEvents ? [] : events,
       preferLocalCourtGear,
     ),
-    notes: preferLocalShared
-      ? local.notes
-      : remote.notes.length > local.notes.length
-        ? remote.notes
-        : local.notes,
+    notes: preferLocalShared ? local.notes : remote.notes,
     team: local.team ?? remote.team,
     university: local.university ?? remote.university,
     robot1: local.robot1 ?? remote.robot1,
@@ -444,11 +470,12 @@ export function mergeSessionFromRemote(
 /**
  * Merge the opponent court row from realtime — per-court gear (spearheads, staff, forest) is authoritative on their row.
  */
-export function mergeOpponentSessionFromRemote(_local: MatchSession, remote: MatchSession): MatchSession {
-  const matchFinished = remote.matchFinished || _local.matchFinished;
+export function mergeOpponentSessionFromRemote(local: MatchSession, remote: MatchSession): MatchSession {
+  const matchFinished = remote.matchFinished || local.matchFinished;
   return migrateSession({
     ...remote,
-    arenaGrid: mergeArenaGrid(_local.arenaGrid, remote.arenaGrid, false),
+    // Opponent row is the source for shared clears (pokes). Do not fill those nulls back in.
+    arenaGrid: normalizeArenaGrid(remote.arenaGrid),
     recorders: getSessionRecorderNames(remote),
     matchFinished,
     matchTimer: matchFinished ? endMatchClock(remote.matchTimer) : remote.matchTimer,
@@ -487,7 +514,7 @@ export function isMatchClockActiveForMatch(
 }
 
 /** True once live match phase has begun or the 3-minute clock has run on this court row. */
-export function isMatchJoinClosed(session: MatchSession): boolean {
+function isMatchJoinClosed(session: MatchSession): boolean {
   const row = migrateSession(session);
   if (row.matchFinished) return true;
   if (isMatchClockStarted(row.matchTimer, row.court)) return true;
@@ -495,7 +522,7 @@ export function isMatchJoinClosed(session: MatchSession): boolean {
   return false;
 }
 
-export function isMatchJoinClosedForMatch(
+function isMatchJoinClosedForMatch(
   sessions: MatchSession[],
   matchId: string,
   extra?: { courtRow?: MatchSession; siblingRow?: MatchSession },

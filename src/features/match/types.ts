@@ -44,7 +44,7 @@ export interface MatchSession {
   events: TimeEvent[];
   notes: string;
   totalPoints: number;
-  /** Zone 3 3×3 arena occupancy (DB column `arena_grid`). */
+  /** Zone 3 3×3 arena occupancy. */
   arenaGrid: ArenaTeam[];
   /** Recorders currently logging this court row. */
   recorders: string[];

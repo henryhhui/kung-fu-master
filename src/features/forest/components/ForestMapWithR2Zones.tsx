@@ -5,8 +5,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export const R2_EXIT_ZONE_LABEL = "▲ R2 EXIT ZONE ▲";
-export const R2_ENTRANCE_ZONE_LABEL = "▲ R2 ENTRANCE ZONE ▲";
+const R2_EXIT_ZONE_LABEL = "▲ R2 EXIT ZONE ▲";
+const R2_ENTRANCE_ZONE_LABEL = "▲ R2 ENTRANCE ZONE ▲";
 
 const R2_ZONE_LABEL_CLASS =
   "shrink-0 text-center py-0.5 type-micro font-bold tracking-widest font-mono text-muted-foreground/40 uppercase select-none";

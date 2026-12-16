@@ -10,7 +10,7 @@
 import type { CourtSide } from "@/features/match/types";
 
 /** Zone 3 Tic-Tac-Toe cell definition (rendered top row first). */
-export interface ArenaCell {
+interface ArenaCell {
   label: string;
   row: 1 | 2 | 3;
   points: number;
@@ -63,7 +63,7 @@ export const STAFF_RACK_SIZE = 4;
 export const SPEARHEAD_RACK_SIZE = 6;
 
 /** Max spearheads one team may hold at once (matches staff rack size). */
-export const MAX_SPEARHEADS_PER_TEAM = 4;
+const MAX_SPEARHEADS_PER_TEAM = 4;
 
 /** Whether a spearhead slot can be picked (not returned). Staff does not gate pickup. */
 export function canPickupSpearheadAtSlot(
@@ -78,7 +78,7 @@ export function canPickupSpearheadAtSlot(
   return activeSpearheadCount < MAX_SPEARHEADS_PER_TEAM;
 }
 
-/** Default court for new matches, login, and layout previews. */
+/** Default court for new matches, start/join, and layout previews. */
 export const DEFAULT_COURT: CourtSide = "blue";
 export const COURT_RED_RGB = "rgb(223, 34, 34)";
 export const COURT_BLUE_RGB = "rgb(50, 0, 255)";

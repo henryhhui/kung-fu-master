@@ -1,11 +1,11 @@
 /**
- * Red / blue court selector — shared across login, planners, and catalog previews.
+ * Red / blue court selector — shared across start/join, planners, and catalog previews.
  */
 
 import type { CourtSide } from "@/features/match/types";
 import { cn } from "@/lib/utils";
 
-export type CourtSideToggleVariant = "default" | "pill";
+type CourtSideToggleVariant = "default" | "pill";
 
 interface CourtSideToggleProps {
   court: CourtSide;

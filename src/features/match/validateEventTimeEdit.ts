@@ -13,11 +13,11 @@ import {
 import type { TimeEvent } from "@/features/match/types";
 
 /** Round to centiseconds — match clock display precision. */
-export function roundMatchTimeCs(seconds: number): number {
+function roundMatchTimeCs(seconds: number): number {
   return Math.round(seconds * 100) / 100;
 }
 
-export function compareEventsChronological(a: TimeEvent, b: TimeEvent): number {
+function compareEventsChronological(a: TimeEvent, b: TimeEvent): number {
   if (a.matchTime !== b.matchTime) return a.matchTime - b.matchTime;
   const aLogged = a.loggedAt ?? 0;
   const bLogged = b.loggedAt ?? 0;
@@ -26,7 +26,7 @@ export function compareEventsChronological(a: TimeEvent, b: TimeEvent): number {
 }
 
 /** Zone 3 actions that must occur at/after arena entry (placements, pokes, KFM). */
-export function isZone3GameplayEvent(type: string): boolean {
+function isZone3GameplayEvent(type: string): boolean {
   if (isArenaKfsEntryEvent(type)) return false;
   return (
     isArenaPlaceEvent(type) ||
@@ -36,7 +36,7 @@ export function isZone3GameplayEvent(type: string): boolean {
   );
 }
 
-export interface EventTimeEditBounds {
+interface EventTimeEditBounds {
   min: number;
   max: number;
 }
@@ -56,7 +56,7 @@ function earliestZone3GameplayTime(events: TimeEvent[], excludeId?: string): num
 }
 
 /** Allowed match-time range — neighbors + arena entry before Zone 3. */
-export function getEventTimeEditBounds(
+function getEventTimeEditBounds(
   events: TimeEvent[],
   eventId: string,
 ): EventTimeEditBounds | null {
@@ -82,7 +82,7 @@ export function getEventTimeEditBounds(
   min = roundMatchTimeCs(Math.max(0, min));
   max = roundMatchTimeCs(Math.min(MATCH_DURATION_SECONDS, max));
   if (min > max) {
-    // Impossible window — keep a degenerate range so UI still shows something.
+    // Empty window — clamp to the upper bound so the editor still has a valid range.
     return { min: max, max };
   }
 

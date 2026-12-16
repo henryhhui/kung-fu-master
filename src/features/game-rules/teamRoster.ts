@@ -27,7 +27,7 @@ export function getRosterOverrides(): RobotNameOverrideMap {
   return rosterOverrideCache;
 }
 
-export function mergeTeamEntry(base: TeamRosterEntry): TeamRosterEntry {
+function mergeTeamEntry(base: TeamRosterEntry): TeamRosterEntry {
   const override = rosterOverrideCache[base.value];
   if (!override) return base;
   return {
@@ -60,9 +60,9 @@ function entry(
 }
 
 /** Home team shown first in dropdowns (HKU representative). */
-export const PRIORITY_TEAM_VALUES = ["Hong Kong - HKU"] as const;
+const PRIORITY_TEAM_VALUES = ["Hong Kong - HKU"] as const;
 
-export const COMPETITION_TEAMS: TeamRosterEntry[] = [
+const COMPETITION_TEAMS: TeamRosterEntry[] = [
   entry("Cambodia", "🇰🇭"),
   entry("China", "🇨🇳"),
   entry("Egypt", "🇪🇬"),

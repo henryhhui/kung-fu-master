@@ -11,14 +11,14 @@
 
 import type { CourtSide } from "@/features/match/types";
 
-export const MatchEvents = {
+const MatchEvents = {
   prepComplete: "PREP_COMPLETE",
   staffPickup: (index: number) => `Z1_STAFF_PICKUP_S${index + 1}`,
   staffReturn: (index: number) => `Z1_STAFF_RETURN_S${index + 1}`,
-  staffPickupQuick: "Z1_STAFF_PICKUP_QUICK",
+  staffPickupQuick: (index: number) => `Z1_STAFF_PICKUP_QUICK_S${index + 1}`,
   spearheadPickup: (index: number) => `Z1_SPEAR_PICKUP_SP${index + 1}`,
   spearheadReturn: (index: number) => `Z1_SPEAR_RETURN_SP${index + 1}`,
-  spearheadPickupQuick: "Z1_SPEAR_PICKUP_QUICK",
+  spearheadPickupQuick: (index: number) => `Z1_SPEAR_PICKUP_QUICK_SP${index + 1}`,
   weaponAssemble: (staffIndex: number, spearheadIndex: number) =>
     `Z1_WEAPON_ASSEMBLE_S${staffIndex + 1}_SP${spearheadIndex + 1}`,
   r1Collected: (block: number) => `Z2_R1_COLLECTED_B${block + 1}`,
@@ -38,7 +38,11 @@ export const MatchEvents = {
 
 export function describeStaffPickup(index: number, picked: boolean, quick = false) {
   if (picked && quick) {
-    return { type: MatchEvents.staffPickupQuick, text: "Zone 1 · Staff collected from rack", points: 0 };
+    return {
+      type: MatchEvents.staffPickupQuick(index),
+      text: "Zone 1 · Staff collected from rack",
+      points: 0,
+    };
   }
   return picked
     ? { type: MatchEvents.staffPickup(index), text: `Zone 1 · Staff S${index + 1} collected from rack`, points: 0 }
@@ -47,7 +51,11 @@ export function describeStaffPickup(index: number, picked: boolean, quick = fals
 
 export function describeSpearheadPickup(index: number, picked: boolean, quick = false) {
   if (picked && quick) {
-    return { type: MatchEvents.spearheadPickupQuick, text: "Zone 1 · Spearhead collected from rack", points: 0 };
+    return {
+      type: MatchEvents.spearheadPickupQuick(index),
+      text: "Zone 1 · Spearhead collected from rack",
+      points: 0,
+    };
   }
   return picked
     ? { type: MatchEvents.spearheadPickup(index), text: `Zone 1 · Spearhead SP${index + 1} collected from rack`, points: 0 }
@@ -174,7 +182,7 @@ export function describePrepComplete() {
   };
 }
 
-/** Human-readable label for event log UI (legacy + new tokens). */
+/** Human-readable label for the event log UI. */
 export function formatEventLogLabel(type: string, description: string): string {
   if (description.trim()) return description;
   if (type.startsWith("Z1_STAFF")) return type.replace("Z1_STAFF_", "Z1 Staff · ");
@@ -183,21 +191,21 @@ export function formatEventLogLabel(type: string, description: string): string {
   if (type.startsWith("Z3_")) return type.replace(/_/g, " · ");
   if (type.startsWith("KFM_WIN")) return "Z3 · Kung Fu Master win";
   if (type === MatchEvents.violation) return "Violation · Rule breach recorded";
-  if (type === "PREP_COMPLETE" || type === "PREP_TIMEOUT") return "Prep complete";
+  if (type === MatchEvents.prepComplete) return "Prep complete";
   return type;
 }
 
-/** Backward-compatible metric filters for legacy event type strings. */
+/** True when the event records weapon assembly. */
 export function isWeaponAssemblyEvent(type: string) {
-  return type === "Z1_WEAPON_ASSEMBLE" || type.startsWith("Z1_WEAPON_ASSEMBLE_");
+  return type.startsWith("Z1_WEAPON_ASSEMBLE");
 }
 
 export function isR1CollectEvent(type: string) {
-  return type === "Z2_R1_COLLECTED" || type.startsWith("Z2_R1_COLLECTED");
+  return type.startsWith("Z2_R1_COLLECTED");
 }
 
 export function isR2CollectEvent(type: string) {
-  return type === "Z2_R2_COLLECTED" || type.startsWith("Z2_R2_COLLECTED");
+  return type.startsWith("Z2_R2_COLLECTED");
 }
 
 export function isArenaPlaceEvent(type: string) {
@@ -240,11 +248,11 @@ export function isArenaKfsEntryEvent(type: string) {
 }
 
 export function isKfmWinEvent(type: string) {
-  return type === "KFM_WIN" || type.startsWith("KFM_WIN_");
+  return type.startsWith("KFM_WIN");
 }
 
 export function isPrepCompleteEvent(type: string) {
-  return type === "PREP_COMPLETE" || type === "PREP_TIMEOUT";
+  return type === MatchEvents.prepComplete;
 }
 
 export function isSpearheadPickupEvent(type: string) {
@@ -252,5 +260,5 @@ export function isSpearheadPickupEvent(type: string) {
 }
 
 export function isQuickZone1Event(type: string) {
-  return type === MatchEvents.staffPickupQuick || type === MatchEvents.spearheadPickupQuick;
+  return type.startsWith("Z1_STAFF_PICKUP_QUICK") || type.startsWith("Z1_SPEAR_PICKUP_QUICK");
 }

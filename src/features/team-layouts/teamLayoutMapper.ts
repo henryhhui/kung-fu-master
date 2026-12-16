@@ -1,13 +1,13 @@
 /**
  * Maps team layout / note types (camelCase) ↔ Supabase rows (snake_case).
- * Schema: supabase/setup-complete.sql
+ * Column names follow supabase/setup-complete.sql.
  */
 
 import type { TeamForestLayout } from "@/features/team-layouts/types";
 import type { ForestBlock } from "@/features/match/types";
 
 /** Postgres row for public.team_forest_layouts. */
-export interface TeamForestLayoutRow {
+interface TeamForestLayoutRow {
   id: string;
   team_value: string;
   label: string;
@@ -20,7 +20,7 @@ export interface TeamForestLayoutRow {
 }
 
 /** Postgres row for public.team_layout_notes. */
-export interface TeamLayoutNotesRow {
+interface TeamLayoutNotesRow {
   team_value: string;
   note: string;
   updated_at: string;

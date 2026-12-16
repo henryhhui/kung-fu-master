@@ -5,7 +5,7 @@
 import { MATCH_DURATION_SECONDS } from "@/features/game-rules/gameConstants";
 import type { CourtSide, MatchSession } from "@/features/match/types";
 
-export interface TimerSlice {
+interface TimerSlice {
   remainingSeconds: number;
   isRunning: boolean;
   isFinished: boolean;
@@ -73,7 +73,7 @@ export function createDefaultMatchTimerState(hostCourt: CourtSide): MatchTimerSt
   };
 }
 
-export function resolveTimerSlice(state: MatchTimerState, court: CourtSide): TimerSlice {
+function resolveTimerSlice(state: MatchTimerState, court: CourtSide): TimerSlice {
   if (!state.splitTimers) return state.shared;
   return court === "red" ? state.red : state.blue;
 }
@@ -275,7 +275,7 @@ function normalizeTimerSlice(
   };
 }
 
-/** Repair partial/empty JSON from Supabase (`{}`) into a valid timer state. */
+/** Fill missing timer fields when a stored JSON object is partial or empty. */
 export function migrateMatchTimerState(raw: unknown, court: CourtSide): MatchTimerState {
   const defaults = createDefaultMatchTimerState(court);
   if (!raw || typeof raw !== "object") return defaults;

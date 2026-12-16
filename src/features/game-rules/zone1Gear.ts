@@ -91,17 +91,9 @@ export function getAssembledGearLocks(events: TimeEvent[]): {
 
     if (isWeaponAssemblyEvent(event.type)) {
       const explicit = parseAssemblyIndices(event.type);
-      if (explicit) {
-        lockedStaff.add(explicit.staffIndex);
-        lockedSpearheads.add(explicit.spearheadIndex);
-        continue;
-      }
-
-      // Legacy events without encoded gear — FIFO among held items.
-      const staff = heldStaff.find((index) => !lockedStaff.has(index));
-      const spear = heldSpearheads.find((index) => !lockedSpearheads.has(index));
-      if (staff !== undefined) lockedStaff.add(staff);
-      if (spear !== undefined) lockedSpearheads.add(spear);
+      if (!explicit) continue;
+      lockedStaff.add(explicit.staffIndex);
+      lockedSpearheads.add(explicit.spearheadIndex);
     }
   }
 

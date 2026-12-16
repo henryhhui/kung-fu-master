@@ -1,6 +1,6 @@
 /**
  * Maps MatchSession (camelCase) ↔ public.match_sessions (snake_case).
- * Schema: supabase/setup-complete.sql
+ * Column names follow supabase/setup-complete.sql.
  */
 
 import type { MatchSession, TimeEvent } from "@/features/match/types";
@@ -27,7 +27,7 @@ function normalizeTimeEvents(raw: unknown): TimeEvent[] {
 }
 
 /** Postgres row shape for public.match_sessions. */
-export interface MatchSessionRow {
+interface MatchSessionRow {
   id: string;
   match_id: string;
   match_label: string | null;
@@ -55,12 +55,13 @@ export interface MatchSessionRow {
 
 export function mapDbRowToSession(row: Record<string, unknown>): MatchSession {
   const rawCreatedAt = row.created_at;
-  const createdAt =
+  const parsedCreatedAt =
     typeof rawCreatedAt === "number"
       ? rawCreatedAt
       : typeof rawCreatedAt === "string"
         ? Date.parse(rawCreatedAt)
-        : Date.now();
+        : Number.NaN;
+  const createdAt = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : Date.now();
 
   const sessionId = String(row.id);
 

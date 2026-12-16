@@ -93,21 +93,21 @@ function firstZ3RowTime(
   return null;
 }
 
-export function buildForestLayoutKey(session: MatchSession): string {
+function buildForestLayoutKey(session: MatchSession): string {
   const blocks = (session.forestBlocks ?? []).map((block) => block.kfsType ?? "-").join("");
   const team = session.team ?? session.university ?? "—";
   return `${team}:${session.court}:${blocks}`;
 }
 
-export function formatSessionLeaderboardLabel(session: MatchSession): string {
+function formatSessionLeaderboardLabel(session: MatchSession): string {
   return session.matchLabel || session.matchId;
 }
 
-export function formatSessionTeamLabel(session: MatchSession): string {
+function formatSessionTeamLabel(session: MatchSession): string {
   return formatTeamLabel(session.team ?? session.university);
 }
 
-export function buildEquipmentStatsLabel(session: MatchSession, weaponCount: number): string {
+function buildEquipmentStatsLabel(session: MatchSession, weaponCount: number): string {
   const spears = (session.spearheadStates ?? [])
     .map((taken, index) => (taken ? `SP${index + 1}` : null))
     .filter((value): value is string => value !== null);
@@ -116,7 +116,7 @@ export function buildEquipmentStatsLabel(session: MatchSession, weaponCount: num
 }
 
 /** Zone 2 scroll placement summary (no fake count). */
-export function buildForestLayoutLabel(session: MatchSession): string {
+function buildForestLayoutLabel(session: MatchSession): string {
   const blocks = session.forestBlocks ?? [];
   const r1 = blocks.filter((block) => block.kfsType === "r1").length;
   const r2 = blocks.filter((block) => block.kfsType === "r2").length;

@@ -24,7 +24,7 @@ export function isLoggingMode(value: unknown): value is LoggingMode {
   return typeof value === "string" && (LOGGING_MODES as readonly string[]).includes(value);
 }
 
-/** Coerce unknown / legacy values onto LoggingMode. */
+/** Coerce unknown values to a valid LoggingMode. */
 export function normalizeLoggingMode(raw: unknown): LoggingMode {
   if (isLoggingMode(raw)) return raw;
   return DEFAULT_LOGGING_MODE;

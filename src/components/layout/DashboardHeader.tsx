@@ -113,7 +113,7 @@ export function DashboardHeader({
     <header className="glass-header relative @container">
       <div className="px-2 sm:px-3 py-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
         <a href={basePath} className="flex items-center gap-1.5 shrink-0 min-w-0">
-          <img src={`${basePath}hku-robocon-logo-01.png`} alt="HKU" className="h-7 w-auto shrink-0" />
+          <img src={`${basePath}hku-crest.png`} alt="HKU" className="h-7 w-auto shrink-0" />
           <span className="type-label font-semibold tracking-tight text-foreground truncate hidden @[18rem]:inline">
             HKU Robocon
           </span>

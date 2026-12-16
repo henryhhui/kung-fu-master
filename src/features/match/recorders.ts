@@ -44,7 +44,7 @@ function parseNameList(value?: unknown): string[] {
     try {
       return parseNameList(JSON.parse(trimmed) as unknown);
     } catch {
-      // fall through
+      // Not JSON — parse as a comma-separated name list below.
     }
   }
 
@@ -65,7 +65,7 @@ export function formatRecorderDisplay(session: RecorderFields): string {
   return getSessionRecorderNames(session).join(", ") || "—";
 }
 
-export function formatCourtRecorderLabel(
+function formatCourtRecorderLabel(
   session: MatchSession,
   sibling?: MatchSession,
 ): string {

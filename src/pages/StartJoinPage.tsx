@@ -18,7 +18,7 @@ import { UI } from "@/lib/uiCopy";
 
 type StartJoinIntent = "new" | "join";
 
-export interface StartJoinPageProps {
+interface StartJoinPageProps {
   basePath: string;
   syncStatus: SyncStatus;
   syncHint: string | null;
@@ -98,7 +98,7 @@ export function StartJoinPage({
       <header className="session-entry-frame-header">
         <a href={basePath} className="flex items-center gap-2 min-w-0" aria-label="HKU Robocon">
           <img
-            src={`${basePath}hku-robocon-logo-01.png`}
+            src={`${basePath}hku-crest.png`}
             alt=""
             className="session-entry-header-logo"
           />
@@ -113,7 +113,7 @@ export function StartJoinPage({
         <div className="session-entry-frame-grid">
           <section className="session-entry-brand">
             <img
-              src={`${basePath}kung-fu-master.png`}
+              src={`${basePath}hero.png`}
               alt=""
               className="session-entry-brand-art"
             />

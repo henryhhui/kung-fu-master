@@ -19,8 +19,6 @@ interface KeyTimingStripProps {
   className?: string;
 }
 
-export type { TimingDisplayMode };
-
 const ZONE_CHIP_CLASS: Record<string, string> = {
   Z1: "border-amber-500/30 bg-amber-500/5 text-amber-800",
   Z2: "border-emerald-500/30 bg-emerald-500/5 text-emerald-800",

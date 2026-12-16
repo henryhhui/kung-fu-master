@@ -19,7 +19,7 @@ const ALL_BLOCK_INDICES = Array.from({ length: 12 }, (_, index) => index);
 
 export const FOREST_LAYOUT_CATALOG_SIZE = 57_960;
 
-export interface ForestLayoutCatalogEntry {
+interface ForestLayoutCatalogEntry {
   /** Canonical ID, e.g. Z2-00042 */
   id: string;
   /** 1-based index in generation order */
@@ -37,15 +37,15 @@ function scrollToChar(scroll: ScrollType): string {
   return ".";
 }
 
-export function blocksToSignature(types: readonly (ScrollType | null)[]): string {
+function blocksToSignature(types: readonly (ScrollType | null)[]): string {
   return types.map((type) => scrollToChar(type)).join("");
 }
 
-export function formatForestLayoutId(index: number): string {
+function formatForestLayoutId(index: number): string {
   return `Z2-${String(index).padStart(5, "0")}`;
 }
 
-export function parseForestLayoutId(raw: string): number | null {
+function parseForestLayoutId(raw: string): number | null {
   const match = raw.trim().toUpperCase().match(/^Z2-(\d{1,5})$/);
   if (!match) return null;
   const index = Number.parseInt(match[1], 10);
@@ -151,7 +151,7 @@ export function getForestLayoutById(id: string): ForestLayoutCatalogEntry | null
 }
 
 /** Whether blocks satisfy setup quotas and placement rules. */
-export function isValidForestLayout(types: readonly (ScrollType | null)[]): boolean {
+function isValidForestLayout(types: readonly (ScrollType | null)[]): boolean {
   if (types.length !== 12) return false;
 
   let r1 = 0;
@@ -174,7 +174,7 @@ export function isValidForestLayout(types: readonly (ScrollType | null)[]): bool
   return r1 === 3 && r2 === 4 && fake === 1;
 }
 
-export function forestBlocksToTypes(blocks: ForestBlock[]): ScrollType[] {
+function forestBlocksToTypes(blocks: ForestBlock[]): ScrollType[] {
   return blocks.map((block) => block.kfsType);
 }
 
